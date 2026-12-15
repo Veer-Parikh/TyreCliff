@@ -29,3 +29,9 @@ RUN pip install --no-cache-dir ".[models]" && useradd --create-home --uid 10001 
 WORKDIR /workspace
 USER tyrecliff
 ENTRYPOINT ["tyrecliff"]
+
+FROM base AS frontend
+RUN pip install --no-cache-dir ".[frontend]" && useradd --create-home --uid 10001 tyrecliff
+USER tyrecliff
+EXPOSE 8501
+ENTRYPOINT ["streamlit", "run", "src/tyrecliff/frontend/app.py", "--server.port", "8501", "--server.address", "0.0.0.0", "--server.headless", "true"]

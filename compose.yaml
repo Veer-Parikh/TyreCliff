@@ -34,3 +34,14 @@ services:
     volumes:
       - ./data:/workspace/data
       - ./artifacts:/workspace/artifacts
+  frontend:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile
+      target: frontend
+    profiles: ["frontend"]
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./data:/app/data:ro
+      - ./artifacts:/app/artifacts:ro

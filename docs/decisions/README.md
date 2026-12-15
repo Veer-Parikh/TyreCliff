@@ -6,6 +6,7 @@
 - [ADR 0004 - Cutoff-safe sequence covariates](0004-sequence-covariates.md)
 - [ADR 0005 - Fixed-cutoff pit strategy replay](0005-pit-strategy-replay.md)
 - [ADR 0006 · OpenF1 data source](0006-openf1-data-source.md)
+- [ADR 0007 · Streamlit frontend over artifacts](0007-streamlit-frontend.md)
 - [Open decisions](open-decisions.md)
 
 For each ADR record its date, status, context, selected approach and consequences. If superseded, link the replacement from both records.

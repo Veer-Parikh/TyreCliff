@@ -8,4 +8,5 @@
 | Design history | [Decision records](decisions/README.md) |
 | Verification and findings | [Audits](audits/README.md) |
 | Local and Docker workflow | [Development guide](guides/development.md) · [First run](runbooks/first-run.md) |
+| Interactive presentation | [Frontend runbook](runbooks/frontend.md) |
 | Current status | [Memory](../memory/CURRENT_STATE.md) |

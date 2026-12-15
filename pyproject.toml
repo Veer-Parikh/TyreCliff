@@ -14,6 +14,7 @@ models = ["scikit-learn>=1.5,<2"]
 recurrent = ["numpy>=2,<3"]
 parity = ["numpy>=2,<3", "torch>=2.5,<3"]
 plots = ["matplotlib>=3.8.4,<4"]
+frontend = ["streamlit>=1.50,<2", "plotly>=5.22,<6"]
 ingest = ['fastf1>=3.8,<4']
 dev = ["pytest>=8,<10", "ruff>=0.11,<1"]
 
