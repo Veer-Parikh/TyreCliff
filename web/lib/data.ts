@@ -190,3 +190,39 @@ export const raceFile = (id: string) => loadJSON<RaceFile>(`/data/${raceFileName
 export const predictionsFile = (id: string) =>
   loadJSON<PredictionsFile>(`/data/${predictionFileName(id)}`);
 export const caseFile = () => loadJSON<CaseFile>("/data/cases.json");
+
+export interface ReportGrade {
+  race_id: string;
+  driver: string;
+  stop_lap: number;
+  stint: number;
+  compound: string;
+  decision_lap: number;
+  laps_remaining: number;
+  stay_out_s: number;
+  best_stop_lap: number | null;
+  best_s: number;
+  recorded_s: number;
+  time_lost_s: number;
+  margin_s: number;
+  decisiveness: "toss-up" | "close" | "clear";
+  recorded_optimal: boolean;
+  optimal_at_losses: Record<string, boolean>;
+}
+
+export interface ReportCardFile {
+  schema_version: number;
+  dataset_id: string;
+  split_id: string;
+  settings: Record<string, unknown>;
+  summary: {
+    graded: number;
+    ungraded: number;
+    optimal: number;
+    optimal_share: number | null;
+    optimal_share_by_loss: Record<string, number | null>;
+  };
+  grades: ReportGrade[];
+}
+
+export const reportCard = () => loadJSON<ReportCardFile>("/data/report-card.json");

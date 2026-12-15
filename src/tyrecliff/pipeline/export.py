@@ -131,6 +131,7 @@ def export(
     cases_path: Path,
     races_root: Path,
     output: Path,
+    report_card_path: Path | None = None,
 ) -> dict:
     dataset = json.loads(dataset_path.read_text(encoding="utf-8"))
     comparison = json.loads(comparison_path.read_text(encoding="utf-8"))
@@ -233,6 +234,12 @@ def export(
         index,
     )
     file_count += 3
+    report_card_summary = None
+    if report_card_path is not None and report_card_path.exists():
+        card = json.loads(report_card_path.read_text(encoding="utf-8"))
+        total_bytes += _write(output, "report-card.json", card)
+        file_count += 1
+        report_card_summary = card.get("summary")
     meta = {
         "schema_version": SCHEMA_VERSION,
         "dataset_id": dataset["dataset_id"],
@@ -248,6 +255,7 @@ def export(
             "windows": len(dataset["windows"]),
             "predictions": len(comparison["predictions"]),
         },
+        "report_card_summary": report_card_summary,
         "normalization": comparison.get("normalization"),
         "comparison_settings": comparison.get("settings"),
         "torch_version": comparison.get("torch_version"),

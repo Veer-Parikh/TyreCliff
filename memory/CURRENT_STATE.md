@@ -16,6 +16,14 @@ carries the curves, intervals and diagnosis; step 3 (gaps, traffic, old-tyre deg
 recorded in the [step-3 audit](../docs/audits/2026-12-15-step3-traffic.md) with its own open
 work (undercut and position effects for genuine stop windows).
 
+
+Step 4 (pit-wall report card) is complete and is now the site home: `tyrecliff report-card`
+grades 1,814 of 2,531 recorded stops at a decision cutoff three laps before each call under
+[ADR 0010](../docs/decisions/0010-pit-wall-report-card.md) — optimal-call share 0.7%, median
+time lost 5.7 s, with the model's conditionality (undercuts, position and neutralizations
+ignored) shown on the page. Phase 7 keeps: step 3's undercut/position effects for genuine stop
+windows, calibrated cliff probability, and step 5's frozen 2026 exam.
+
 - [Frontend runbook](../docs/runbooks/frontend.md) · [ADR 0008](../docs/decisions/0008-static-nextjs-frontend.md)
 - [Step 1 corrections audit](../docs/audits/2026-12-15-step1-corrections.md) · [Phase 7 plan](../docs/plans/phases/phase-7-wear-and-report-card.md)
 - [Historical strategy audit](../docs/audits/2026-12-14-historical-strategy.md)

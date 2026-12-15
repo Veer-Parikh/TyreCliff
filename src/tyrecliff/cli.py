@@ -40,6 +40,12 @@ def main() -> int:
     wear.add_argument("--horizons", type=int, default=15)
     wear.add_argument("--bootstraps", type=int, default=40)
     wear.add_argument("--seed", type=int, default=42)
+    report_card = commands.add_parser(
+        "report-card", help="Grade every recorded pit stop under measured assumptions"
+    )
+    report_card.add_argument("--dataset", type=Path, default=Path("data/processed/dataset.json"))
+    report_card.add_argument("--output", type=Path, default=Path("artifacts/report-card.json"))
+    report_card.add_argument("--wear", type=Path, default=Path("artifacts/wear.json"))
     recurrent = commands.add_parser("recurrent", help="Train and score scratch RNN and LSTM")
     recurrent.add_argument("--dataset", type=Path, default=Path("data/processed/dataset.json"))
     recurrent.add_argument("--output", type=Path, default=Path("artifacts/recurrent.json"))
@@ -66,6 +72,9 @@ def main() -> int:
     )
     export.add_argument("--races-dir", type=Path, default=Path("data/raw"))
     export.add_argument("--output", type=Path, default=Path("web/public/data"))
+    export.add_argument(
+        "--report-card", type=Path, default=Path("artifacts/report-card.json")
+    )
     args = parser.parse_args()
 
     configure_logging(args.log_level)
@@ -78,7 +87,9 @@ def main() -> int:
         "recurrent",
         "compare",
         "wear",
+        "report-card",
         "plot-comparison",
+        "frontend-export",
     }:
         try:
             if args.command == "prepare":
@@ -95,6 +106,10 @@ def main() -> int:
                 wear_evaluate(
                     args.dataset, args.output, args.horizons, args.bootstraps, args.seed
                 )
+            elif args.command == "report-card":
+                from tyrecliff.pipeline.report_card import grade
+
+                grade(args.dataset, args.output, args.wear)
             elif args.command == "recurrent":
                 from tyrecliff.pipeline.recurrent import train
 
@@ -113,7 +128,14 @@ def main() -> int:
             elif args.command == "frontend-export":
                 from tyrecliff.pipeline.export import export
 
-                export(args.dataset, args.comparison, args.cases, args.races_dir, args.output)
+                export(
+                    args.dataset,
+                    args.comparison,
+                    args.cases,
+                    args.races_dir,
+                    args.output,
+                    args.report_card,
+                )
             else:
                 from tyrecliff.pipeline.comparison_plots import render
 

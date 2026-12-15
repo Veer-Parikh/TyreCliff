@@ -58,6 +58,14 @@ assumptions. This is the project's most distinctive output.
 Done when: anyone can look up a race on the site and see the verdict; the report card becomes
 the main page.
 
+Step 4 status 2026-12-15: done. `tyrecliff report-card` grades 1,814 of 2,531 recorded stops
+(717 ungraded: no usable wear curve, or too early for a decision window) under the measured
+assumptions of [ADR 0010](../../decisions/0010-pit-wall-report-card.md); the sidecar exports with
+`frontend-export` and the Pit wall page is the site home: race lookup, timing-style table sorted
+worst-first, flag-coloured verdicts, assumptions on the page. Headline: optimal-call share 0.7%,
+median time lost 5.7 s — the one-stop model rarely endorses the recorded calls, and the page says
+the grade is conditional on ignoring undercuts, position and neutralizations.
+
 ## 5 · The 2026 final exam
 
 Freeze every pipeline, threshold and scenario rule from phases 1–7. Confirm OpenF1 covers the
