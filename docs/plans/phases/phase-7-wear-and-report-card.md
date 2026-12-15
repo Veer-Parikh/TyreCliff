@@ -17,13 +17,16 @@ Done when: the model beats last value over 5–15 lap horizons (the review's bar
 models are retrained under the delta framing from `baseline --target-mode delta`, and calibration
 is checked. Benchmark: arXiv 2512.00640v1 does tyre-wear curves on public data.
 
-Status 2026-12-15: first iteration built and measured — pooled additive decomposition with
-bootstrap intervals, trained on 2023–24, weights persisted ([audit](../../audits/2026-12-15-step2-wear-model.md),
-[ADR 0009](../../decisions/0009-wear-decomposition.md)). It ties last value at 5–15 laps
-(test MAE 0.951 vs 0.946, RMSE worse at every horizon): the bar is **not met**. Open work:
-within-stint position control or second-stint-only identification for the wear curve,
-per-window slope shrinkage, traffic covariates, calibrated cliff probability, multi-seed
-runs and delta-framed sequence retraining.
+Status 2026-12-15: built, measured, and rebuilt once. The first iteration (pooled additive
+decomposition, [audit](../../audits/2026-12-15-step2-wear-model.md),
+[ADR 0009](../../decisions/0009-wear-decomposition.md)) tied last value at 5–15 laps but its
+curves were confounded; the same-day identification rebuild — two-way fixed effects, warm-up
+penalties, dirty-air nuisance columns from collected gap data, fuel slope from cell effects —
+produces monotone, interpretable curves and the same tie (test MAE 0.952 vs 0.946, 7 of 11
+horizons on MAE, 0 of 11 on RMSE). The bar is **not met** and was not tuned until met. Open
+work: calibrated cliff probability, tail-aware intervals (coverage 73.9% of a nominal 80%
+band), INTERMEDIATE identification under mixed conditions, multi-seed runs, delta-framed
+sequence retraining.
 
 ## 3 · Strategy with gaps, traffic and undercuts
 
@@ -31,6 +34,17 @@ OpenF1 publishes gap-to-car-ahead; collect it. The simulator gains traffic aware
 behind cars ahead), undercut responses from rivals, and a wear curve from phase 2 for the
 old-tyre branch, so stop laps have a genuine interior optimum instead of "earliest stop wins
 under flat old-tyre pace".
+
+Step 3 status 2026-12-15: gap-to-car-ahead collected for all 70 races
+(`backfill_gaps.py`, OpenF1 `/intervals` joined to laps on the elapsed-time timeline;
+70,924 rows, 52.4% of laps within 2 s of the car ahead, 32.2% within 1 s). Dirty-air flags
+enter the wear fit as nuisance columns (+0.134 s at <2 s, +0.188 s at <1 s). The strategy
+simulator gained `current_degradation_seconds_per_lap` for the old-tyre carry-forward with
+Python/TypeScript parity regenerated at 1e-9 and a Strategy-lab slider. Demo: at a 0.03 s/lap
+old-tyre rate the Emilia case flips from mixed stay/pit to pitting, but every recommended stop
+lap stays the earliest feasible one — with worn-net pace ≈ 0 and fresh-net pace positive, no
+degradation rate produces an interior optimum. Stop windows therefore need undercut and track
+position effects, which remain open here.
 
 Done when: replays pick sensible stop windows, not the first feasible lap, and the break-even
 sensitivity is computed against measured rather than assumed fresh-tyre gain.

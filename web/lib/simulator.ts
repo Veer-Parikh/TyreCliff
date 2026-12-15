@@ -60,11 +60,19 @@ export interface SimulateOptions {
   currentForecast: number[];
   freshTyre: FreshTyre;
   pitLossSeconds: number;
+  currentDegradationSecondsPerLap?: number;
 }
 
 /** One-stop counterfactuals from one fixed lap-end forecast. */
 export function simulate(options: SimulateOptions): Replay {
-  const { cutoffLap, raceLaps, currentForecast, freshTyre, pitLossSeconds } = options;
+  const {
+    cutoffLap,
+    raceLaps,
+    currentForecast,
+    freshTyre,
+    pitLossSeconds,
+    currentDegradationSecondsPerLap,
+  } = options;
   if (
     !Number.isInteger(cutoffLap) ||
     !Number.isInteger(raceLaps) ||
@@ -91,11 +99,15 @@ export function simulate(options: SimulateOptions): Replay {
   if (!Number.isFinite(pitLossSeconds) || pitLossSeconds < 0) {
     throw new Error("Pit loss must be finite and nonnegative");
   }
+  const currentDegradation = currentDegradationSecondsPerLap ?? 0;
+  if (!Number.isFinite(currentDegradation) || currentDegradation < 0) {
+    throw new Error("Current-tyre degradation must be finite and nonnegative");
+  }
 
   const remaining = raceLaps - cutoffLap;
   const current = currentForecast.slice(0, remaining);
   while (current.length < remaining) {
-    current.push(current[current.length - 1]);
+    current.push(current[current.length - 1] + currentDegradation);
   }
   const currentTotals = prefixSums(current);
   const freshTotals = prefixSums(

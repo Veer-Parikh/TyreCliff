@@ -6,11 +6,15 @@ A static Next.js frontend (ADR 0008, `web/`) presents the evaluation over a comm
 
 Headline findings, corrected 2026-12-15 after an external review: recency dominance is real (80–90% of next-lap sensitivity on the most recent lap), but "last value wins" was an artefact of the 2023-fitted pace offset — under delta framing the boosted lag model wins both splits (test MAE 0.436 s vs 0.441 s). 219 of 448 labelled cliffs recover on the same tyres within five laps, so detection is re-scored on 229 persistent events and every model misses more than it matches. The frozen replay's 0.0 s fresh-tyre gain is superseded by a measured ~1.3 s difference-in-differences gain: Spain flips to pitting at every loss, Canada under last value, Imola stays out; stop laps rank earliest-first because measured worn-tyre pace is ≈flat. Phase 7 (wear curve, traffic, report card, 2026 exam) is planned.
 
-Step 2 (wear decomposition, ADR 0009) is built and measured: trained on 2023–24 with bootstrap
-uncertainty and persisted weights, it ties the copied-lap baseline at 5–15 laps (test MAE
-0.951 s vs 0.946 s, RMSE worse) — the review's done-criterion is not met; the [audit](../docs/audits/2026-12-15-step2-wear-model.md)
-records why (confounded pooled curve, per-window level noise, conservative intervals) and
-phase 7 carries the identification fixes.
+Step 2 (wear decomposition, ADR 0009) is built, measured and rebuilt once: the first pooled
+design tied last value at 5–15 laps but its curves were confounded; the identification rebuild
+(two-way fixed effects, warm-up penalties, dirty-air nuisance columns from collected OpenF1 gap
+data, fuel slope from cell effects) produced monotone physical curves and the same tie — test
+MAE 0.952 s vs 0.946 s for last value (7 of 11 horizons), RMSE worse at every horizon — so
+the review's done-criterion is **not met** and was not tuned until met. The [step-2 audit](../docs/audits/2026-12-15-step2-wear-model.md)
+carries the curves, intervals and diagnosis; step 3 (gaps, traffic, old-tyre degradation) is
+recorded in the [step-3 audit](../docs/audits/2026-12-15-step3-traffic.md) with its own open
+work (undercut and position effects for genuine stop windows).
 
 - [Frontend runbook](../docs/runbooks/frontend.md) · [ADR 0008](../docs/decisions/0008-static-nextjs-frontend.md)
 - [Step 1 corrections audit](../docs/audits/2026-12-15-step1-corrections.md) · [Phase 7 plan](../docs/plans/phases/phase-7-wear-and-report-card.md)

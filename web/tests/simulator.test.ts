@@ -23,6 +23,7 @@ interface SimFixture {
   stops: [number, number][];
   recommended_stop: number | null;
   last_value: number;
+  current_degradation?: number;
 }
 
 interface Fixtures {
@@ -66,6 +67,7 @@ test("simulate matches the Python simulator", () => {
         degradationSecondsPerLap: scenario.degradation,
       },
       pitLossSeconds: scenario.pit_loss,
+      currentDegradationSecondsPerLap: scenario.current_degradation ?? 0,
     });
     assert.ok(
       Math.abs(remainingSeconds(replay.stayOut) - scenario.stay_out) < EPS,

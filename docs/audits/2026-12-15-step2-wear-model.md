@@ -16,60 +16,85 @@ table: a window qualifies at horizon h when the lap at cutoff+h is eligible and 
 stint. Fit uses the train and validation seasons (2023–24, the review's instruction), so
 validation metrics are training diagnostics and 2025 is the only held-out evaluation.
 
-The model centers every driver–race group, which absorbs the pace level and identifies the
-shape around it: linear fuel burn over race laps plus a piecewise-linear wear curve per
-compound over tyre age (knots 4, 8, 12, 16, 20, 25, 30, 40). A two-stage least-squares fit
-drops residuals beyond four robust sigmas (caution restarts and mistakes would otherwise
-dominate: the unfiltered fit reported sigma 6.6 s) and refits. A recency weight blends the
-history level with its recent deviation on a fixed grid chosen on the train split. A forecast
-is level + recency deviation + structural delta from the cutoff (wear-curve change plus fuel
-burn), so with a flat curve and recency one it reduces to copying recent pace.
+The final design is an additive decomposition with two-way fixed effects. Lap times are
+centered within each (race, lap) cell across drivers and within each driver–race by
+alternating projections: the cell effect removes fuel burn-off, track evolution and weather,
+the driver–race effect removes pace level, which predictions take from the observed history
+anyway. What remains identified is tyre-specific: a per-compound intercept and
+piecewise-linear wear curve over tyre age (knots 4–40), plus warm-up penalties on the first
+two laps of a stint. Dirty-air flags (gap to the car ahead under 2 s / under 1 s, from
+OpenF1 interval data) enter as nuisance columns; they are excluded from prediction because
+traffic at a horizon is not forecastable and the history level absorbs the current state.
 
-Uncertainty: 40 bootstrap replicates resample races with replacement and refit the curves;
-the predictive spread combines replicate variance with the training residual sigma, and 80/95
-coverage is reported on the test split. Trained weights, sigma and the recency weight are
-persisted in the artifact.
+Fuel progression re-enters prediction through a slope estimated from cell-effect series
+(field-mean lap time per race lap, regression on lap number within races): the variation is
+common to every driver, so it cannot confound with tyre age, and applying it to a deterministic
+lap delta leaks nothing. A recency weight blends the history level with its recent deviation on
+a grid chosen on the train split. Uncertainty: 40 bootstrap replicates resample races with
+replacement and refit the curves; the predictive spread combines replicate variance with the
+training residual sigma; 80/95 coverage is reported on test. Weights, intercepts, warm-up
+penalties, traffic coefficients, the fuel slope, sigma and the recency weight are persisted.
 
-## Results
+## Results (final design)
 
-| Horizon | Test n | Wear MAE | Last-value MAE | Wear RMSE | Last-value RMSE |
+Test split, 2025, eligible windows per horizon:
+
+| Horizon | n | Wear MAE | Last-value MAE | Wear RMSE | Last-value RMSE |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 1 | 16,181 | 0.455 | 0.377 | 1.289 | 0.981 |
-| 3 | 14,207 | 0.611 | 0.551 | 1.774 | 1.558 |
-| 5 | 12,308 | 0.723 | 0.688 | 2.550 | 2.443 |
-| 7 | 10,703 | 0.847 | 0.815 | 2.999 | 2.891 |
-| 10 | 8,369 | 0.951 | 0.951 | 3.225 | 3.177 |
-| 12 | 6,960 | 1.020 | 1.033 | 3.423 | 3.362 |
-| 15 | 5,199 | 1.165 | 1.180 | 3.817 | 3.743 |
+| 1 | 16,181 | 0.456 | 0.377 | 1.309 | 0.981 |
+| 3 | 14,207 | 0.612 | 0.551 | 1.797 | 1.558 |
+| 5 | 12,308 | 0.722 | 0.688 | 2.551 | 2.443 |
+| 7 | 10,703 | 0.844 | 0.815 | 3.000 | 2.891 |
+| 10 | 8,369 | 0.950 | 0.951 | 3.231 | 3.177 |
+| 15 | 5,199 | 1.171 | 1.180 | 3.829 | 3.743 |
 
-Mean over horizons 5–15 on test: **MAE 0.951 s (wear) vs 0.946 s (last value)** — wear wins
-6 of 11 horizons; **RMSE 3.240 vs 3.164**, wear wins 0 of 11. Validation (training
-diagnostic): 0.831 vs 0.823. Coverage on 152,535 test window-horizon pairs: 96.7% inside
-the 80% band, 98.4% inside the 95% band. Fitted structure: fuel −0.048 s/lap, residual
-sigma 1.758 s, recency weight 1.0.
+Mean over horizons 5–15: **MAE 0.952 s (wear) vs 0.946 s (last value)** — wear wins 7 of 11
+individual horizons; **RMSE 3.245 vs 3.164**, wear wins 0 of 11. Validation (training
+diagnostic): 0.818 vs 0.823. Coverage on 152,535 test window-horizon pairs: 73.9% inside the
+80% band, 86.1% inside the 95% band. Fitted structure: fuel slope −0.061 s/lap, dirty-air
++0.134 s / very-close +0.188 s, warm-up penalties ≈ 0, residual sigma 0.563 s, recency 1.0.
 
-Curve values in seconds (group-centered), ages 1/5/10/15/20/25/30/40:
+Wear curves in seconds (group-centered), ages 1/2/5/10/15/20/25/30/40:
 
-| Compound | 1 | 5 | 10 | 15 | 20 | 25 | 30 | 40 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| HARD | −0.84 | −3.23 | −2.80 | −2.65 | −2.48 | −2.29 | −2.32 | −2.22 |
-| MEDIUM | −0.83 | −3.19 | −2.73 | −2.52 | −2.43 | −2.32 | −2.38 | −2.37 |
-| SOFT | −0.78 | −3.00 | −2.68 | −2.44 | −2.24 | −2.35 | −2.30 | −2.81 |
-| INTERMEDIATE | +3.04 | +10.83 | +6.54 | +6.07 | +5.57 | +6.06 | +5.83 | +4.64 |
+| Compound | 1 | 2 | 5 | 10 | 15 | 20 | 25 | 30 | 40 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| HARD | 0.06 | 0.11 | 0.30 | 0.62 | 0.90 | 1.15 | 1.37 | 1.41 | 1.62 |
+| MEDIUM | 0.17 | 0.33 | 0.75 | 1.10 | 1.37 | 1.58 | 1.73 | 1.87 | 1.74 |
+| SOFT | 0.04 | 0.08 | 0.22 | 0.53 | 0.96 | 1.10 | 1.24 | 1.33 | 1.76 |
+| INTERMEDIATE | 0.13 | 0.27 | 0.36 | −0.24 | −0.21 | −0.36 | −0.44 | −0.41 | −0.89 |
+
+Bootstrap sd of the curve at age 20: HARD 0.19, MEDIUM 0.24, SOFT 0.30, INTERMEDIATE 1.59.
+
+## First iteration, superseded the same day
+
+The first accepted design centered per driver–race only and fit fuel as a pooled coefficient.
+It tied last value (h5–15 MAE 0.951 vs 0.946) but its curves were confounded: a V-shape at
+young ages (slow at age 1, fast at 2–5) mixed warm-up and out-lap traffic with wear, and the
+INTERMEDIATE curve absorbed a +10 s wet-race offset. Its detection-style reading — that the
+pooled curve could not be trusted as a wear curve — is why the identification was rebuilt:
+within a driver–race, fuel burn and tyre age are collinear inside every stint, so no pooled
+coefficient separates them.
 
 ## Reading the numbers
 
-- **The done-criterion is not met.** At 5–15 laps the wear model ties last value on MAE
-  (0.951 vs 0.946) and loses on RMSE at every horizon. With the recency weight pinned at
-  1.0 the forecast reduces to "recent pace plus a pooled structural delta", and that delta
-  (~0.05 s/lap) is too small against per-window level noise to produce a win. The negative
-  result is the measurement; the model is not tuned until it passes.
-- **The pooled curve is confounded.** The V-shape (slow at age 1, fast at ages 2–5) mixes
-  tyre warm-up and out-lap traffic with actual wear, and the INTERMEDIATE offset absorbs
-  wet-race conditions the driver-race centering cannot separate. Clean identification needs
-  within-stint position control or second-stint-only fits; phase 7 carries that.
-- **The intervals are conservative.** The residual distribution is heavy-tailed (caution
-  laps, mistakes), so the 80% band contains 96.7% of test errors. Useful as a safety bound,
-  not yet as a calibrated risk.
-- What the step does deliver: interpretable per-compound curves, persisted weights and
-  sigma, bootstrap intervals, and a measured answer to the review's hypothesis on this data.
+- **The done-criterion is not met.** Mean h5–15 MAE is a tie (0.952 vs 0.946, with wear ahead
+  on 7 of 11 individual horizons and on validation), and RMSE — tail behaviour — loses at every
+  horizon. The model was not tuned until it passed.
+- **The curves are now interpretable.** HARD/MEDIUM/SOFT rise monotonically with age at
+  plausible slopes (~0.03–0.06 s/lap); warm-up penalties measure ≈ 0 once out-lap traffic is
+  absorbed by the dirty-air flags. INTERMEDIATE remains unphysical (negative drift, bootstrap sd
+  1.59): wet sessions mix compounds and conditions within stints, so its "curve" is a selection
+  artefact and should not be quoted.
+- **The intervals are slightly tight.** 73.9% coverage of a nominal 80% band: the robust
+  4-sigma fit cut removed heavy tails from the training residuals (sigma 0.563), but test
+  errors still contain caution-era laps the point model cannot see. The bands are usable as
+  safety bounds, not yet as calibrated risk; tail-aware intervals are open work.
+- **What step 2 delivers**: clean per-compound wear curves, persisted weights, traffic and fuel
+  separated without confounding, and a measured answer to the review's hypothesis — on this
+  data a copied lap is still as good as the tyre model at 5–15 laps, and better in the tails.
+
+## Remaining verification
+
+- Calibrated cliff probability and tail-aware intervals (phase 7).
+- Multi-seed runs; delta-framed sequence retraining (phase 7).
+- INTERMEDIATE identification under mixed conditions (phase 7).

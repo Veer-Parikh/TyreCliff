@@ -147,6 +147,20 @@ WEATHER = [
     {"date": "2024-03-02T15:01:00+00:00", "track_temperature": 40.0},
     {"date": "2024-03-02T15:06:00+00:00", "track_temperature": 41.5},
 ]
+INTERVALS = [
+    {
+        "date": "2024-03-02T15:01:00+00:00",
+        "driver_number": 1,
+        "interval": 1.4,
+        "gap_to_leader": 12.0,
+    },
+    {
+        "date": "2024-03-02T15:02:30+00:00",
+        "driver_number": 1,
+        "interval": 0.8,
+        "gap_to_leader": 11.0,
+    },
+]
 
 
 class FakeApi:
@@ -170,6 +184,7 @@ class FakeApi:
             "sessions": SESSIONS,
             "weather": WEATHER,
             "race_control": MESSAGES,
+            "intervals": INTERVALS,
         }[endpoint]
 
 
@@ -236,7 +251,7 @@ def test_prepared_laps_exclude_pit_and_caution_laps() -> None:
 
 def test_missing_optional_tables_do_not_block_collection() -> None:
     api = FakeApi()
-    api.missing = frozenset({"weather", "race_control"})
+    api.missing = frozenset({"weather", "race_control", "intervals"})
     tables = OpenF1Source(fetch=api).load(Race(2024, 1, "First Grand Prix", "2024-03-02"))
     assert set(tables) == {"laps.csv"}
 

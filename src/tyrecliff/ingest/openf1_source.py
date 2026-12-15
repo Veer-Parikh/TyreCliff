@@ -313,7 +313,34 @@ class OpenF1Source:
             tables["weather_data.csv"] = build_weather_csv(weather, session_start)
         if messages:
             tables["race_control_messages.csv"] = build_messages_csv(messages)
+        intervals = self._optional(f"{BASE_URL}/intervals", params)
+        if intervals:
+            tables["intervals.csv"] = _csv(intervals)
         return tables
+
+    def fetch_intervals(self, race: Race) -> tuple[list[dict], datetime] | None:
+        """Race interval rows plus the session start, or None when unavailable."""
+        meetings, sessions = self._season(race.season)
+        matches = [
+            row
+            for row in meetings
+            if row["meeting_name"] == race.event and row["date_start"][:10] == race.date
+        ]
+        if len(matches) != 1:
+            return None
+        meeting_key = matches[0]["meeting_key"]
+        race_sessions = [
+            row
+            for row in sessions
+            if row["meeting_key"] == meeting_key and row["session_name"] == "Race"
+        ]
+        if len(race_sessions) != 1:
+            return None
+        session = race_sessions[0]
+        rows = self._optional(f"{BASE_URL}/intervals", {"session_key": session["session_key"]})
+        if not rows:
+            return None
+        return rows, _iso(session["date_start"])
 
     def _optional(self, url: str, params: dict) -> list:
         try:

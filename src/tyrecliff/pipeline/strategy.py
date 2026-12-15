@@ -44,6 +44,9 @@ def replay_case(dataset: dict, case: dict, forecaster=linear_trend) -> dict[floa
             current_forecast=forecasts,
             fresh_tyre=fresh,
             pit_loss_seconds=loss,
+            current_degradation_seconds_per_lap=case.get(
+                "current_degradation_seconds_per_lap", 0.0
+            ),
         )
         for loss in sorted(losses)
     }

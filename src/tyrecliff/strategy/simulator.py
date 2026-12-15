@@ -50,6 +50,7 @@ def simulate(
     current_forecast: Sequence[float],
     fresh_tyre: FreshTyre,
     pit_loss_seconds: float,
+    current_degradation_seconds_per_lap: float = 0.0,
 ) -> Replay:
     """Keep the current tyres through pit-in and reset pace on the next lap."""
     if not (type(cutoff_lap) is int and type(race_laps) is int and 0 < cutoff_lap < race_laps):
@@ -65,11 +66,21 @@ def simulate(
         raise ValueError("Fresh-tyre degradation must be finite and nonnegative")
     if not isfinite(pit_loss_seconds) or pit_loss_seconds < 0:
         raise ValueError("Pit loss must be finite and nonnegative")
+    if (
+        not isfinite(current_degradation_seconds_per_lap)
+        or current_degradation_seconds_per_lap < 0
+    ):
+        raise ValueError("Current-tyre degradation must be finite and nonnegative")
 
     remaining = race_laps - cutoff_lap
-    # Carry the last forecast forward when the simulated distance exceeds the forecast horizon.
+    # Carry the last forecast forward past the horizon, degrading at the
+    # old-tyre rate; zero keeps the measured-flat default.
     current = tuple(current_forecast[:remaining])
-    current += (current[-1],) * (remaining - len(current))
+    tail = remaining - len(current)
+    current += tuple(
+        current[-1] + current_degradation_seconds_per_lap * step
+        for step in range(1, tail + 1)
+    )
     current_totals = tuple(accumulate(current, initial=0.0))
     fresh_totals = tuple(
         accumulate(

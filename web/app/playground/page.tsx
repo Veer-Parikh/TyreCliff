@@ -160,6 +160,7 @@ export default function PlaygroundPage() {
   const [fresh, setFresh] = useState(80);
   const [degradation, setDegradation] = useState(0.03);
   const [loss, setLoss] = useState(23);
+  const [oldDeg, setOldDeg] = useState(0);
   const [forecaster, setForecaster] = useState<Forecaster>("linear");
 
   useEffect(() => {
@@ -270,6 +271,7 @@ export default function PlaygroundPage() {
       currentForecast: values,
       freshTyre: { firstLapSeconds: fresh, degradationSecondsPerLap: degradation },
       pitLossSeconds: loss,
+      currentDegradationSecondsPerLap: oldDeg,
     });
     const best = replay.stops.length
       ? replay.stops.reduce((a, b) =>
@@ -291,6 +293,7 @@ export default function PlaygroundPage() {
         currentForecast: values,
         freshTyre: { firstLapSeconds: fresh, degradationSecondsPerLap: degradation },
         pitLossSeconds: sweepLoss,
+        currentDegradationSecondsPerLap: oldDeg,
       });
       return sweepReplay.stops.length
         ? Math.min(...sweepReplay.stops.map(remainingSeconds))
@@ -315,6 +318,7 @@ export default function PlaygroundPage() {
         currentForecast: values,
         freshTyre: { firstLapSeconds: pace, degradationSecondsPerLap: degradation },
         pitLossSeconds: loss,
+        currentDegradationSecondsPerLap: oldDeg,
       });
       if (recommended(probe).stopLap !== null) {
         breakEven = pace;
@@ -332,7 +336,7 @@ export default function PlaygroundPage() {
       breakEven,
       selected: recommended(replay),
     };
-  }, [windowData, active, forecaster, fresh, degradation, loss]);
+  }, [windowData, active, forecaster, fresh, degradation, loss, oldDeg]);
 
   if (!cases || !index) return <p className="loading">Loading cases…</p>;
 
@@ -472,6 +476,16 @@ export default function PlaygroundPage() {
               step={0.5}
               format={(v) => v.toFixed(1)}
               onChange={setLoss}
+            />
+            <Slider
+              id="old-deg"
+              label="Old-tyre degradation (s/lap)"
+              value={oldDeg}
+              min={0}
+              max={0.15}
+              step={0.005}
+              format={(v) => v.toFixed(3)}
+              onChange={setOldDeg}
             />
             <div className="control">
               <label>Forecaster</label>

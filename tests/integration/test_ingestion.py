@@ -80,6 +80,14 @@ OPENF1_SESSIONS = [
 OPENF1_DATA = {
     "meetings": OPENF1_MEETINGS,
     "sessions": OPENF1_SESSIONS,
+    "intervals": [
+        {
+            "date": "2024-03-02T15:01:00+00:00",
+            "driver_number": 44,
+            "interval": 1.2,
+            "gap_to_leader": 10.0,
+        },
+    ],
     "laps": [
         {
             "driver_number": 44,

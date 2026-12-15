@@ -24,6 +24,29 @@ def test_pit_loss_and_tyre_reset_are_charged_once():
         result.plan_for(11)
 
 
+
+def test_current_degradation_extends_the_carry_forward():
+    result = simulate(
+        cutoff_lap=5,
+        race_laps=10,
+        current_forecast=[90.0, 90.0, 90.0],
+        fresh_tyre=FreshTyre(88.0, 0.02),
+        pit_loss_seconds=20.0,
+        current_degradation_seconds_per_lap=0.1,
+    )
+    # Two carry-over laps beyond the horizon: 90.1 and 90.2.
+    assert result.stay_out.remaining_seconds == pytest.approx(90.0 * 3 + 90.1 + 90.2)
+    with pytest.raises(ValueError, match="Current-tyre degradation"):
+        simulate(
+            cutoff_lap=5,
+            race_laps=10,
+            current_forecast=[90.0],
+            fresh_tyre=FreshTyre(88.0, 0.02),
+            pit_loss_seconds=20.0,
+            current_degradation_seconds_per_lap=-1.0,
+        )
+
+
 def test_three_race_fixture_exercises_pit_stay_and_sensitivity():
     fixture = Path(__file__).resolve().parents[1] / "fixtures" / "pit_strategy.json"
     dataset = json.loads(fixture.read_text(encoding="utf-8"))
