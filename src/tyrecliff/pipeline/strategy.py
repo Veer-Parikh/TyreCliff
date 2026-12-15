@@ -1,0 +1,58 @@
+"""Build a replay using only the selected prepared window's observed history."""
+
+import logging
+from math import isfinite
+
+from tyrecliff.models.baselines import linear_trend
+from tyrecliff.strategy.simulator import FreshTyre, Replay, simulate
+
+logger = logging.getLogger(__name__)
+
+
+def replay_case(dataset: dict, case: dict) -> dict[float, Replay]:
+    if dataset["schema_version"] != 1:
+        raise ValueError("Unsupported prepared schema")
+    cutoff = case["cutoff_lap"]
+    windows = [
+        w
+        for w in dataset["windows"]
+        if (w["race_id"], w["driver"], w["cutoff_lap"]) == (case["race_id"], case["driver"], cutoff)
+    ]
+    if len(windows) != 1:
+        raise ValueError("Scenario must identify one prepared race, driver and cutoff window")
+    (window,) = windows
+    history = window["history_seconds"]
+    if (
+        len(history) < 2
+        or window["history_laps"] != list(range(cutoff - len(history) + 1, cutoff + 1))
+        or any(not isfinite(seconds) or seconds <= 0 for seconds in history)
+    ):
+        raise ValueError(
+            "Scenario needs finite lap times from contiguous history through the cutoff"
+        )
+    horizon = dataset["settings"]["horizon"]
+    forecasts = tuple(linear_trend(history, lead) for lead in range(1, horizon + 1))
+    fresh = FreshTyre(**case["fresh_tyre"])
+    losses = case["pit_loss_seconds"]
+    if not losses or len(set(losses)) != len(losses):
+        raise ValueError("Supply distinct pit losses for sensitivity analysis")
+
+    runs = {
+        loss: simulate(
+            cutoff_lap=cutoff,
+            race_laps=case["scheduled_laps"],
+            current_forecast=forecasts,
+            fresh_tyre=fresh,
+            pit_loss_seconds=loss,
+        )
+        for loss in sorted(losses)
+    }
+    logger.info(
+        "strategy_replayed race_id=%s driver=%s cutoff=%s candidates=%s losses=%s",
+        case["race_id"],
+        case["driver"],
+        cutoff,
+        len(next(iter(runs.values())).stops),
+        len(runs),
+    )
+    return runs

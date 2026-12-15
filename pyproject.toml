@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tyrecliff"
+version = "0.1.0"
+description = "F1 lap-time and tyre degradation forecasting"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+models = ["scikit-learn>=1.5,<2"]
+recurrent = ["numpy>=2,<3"]
+parity = ["numpy>=2,<3", "torch>=2.5,<3"]
+plots = ["matplotlib>=3.8.4,<4"]
+ingest = ['fastf1>=3.8,<4']
+dev = ["pytest>=8,<10", "ruff>=0.11,<1"]
+
+[project.scripts]
+tyrecliff = "tyrecliff.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["leakage: temporal data leakage checks"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "T20"]
