@@ -117,10 +117,22 @@ export default function ExplorerPage() {
       </div>
 
       {selected && (
-        <p className="small muted" style={{ marginBottom: 12 }}>
-          {selected.date} · {selected.distance} scheduled laps · {selected.laps} lap rows ·{" "}
-          {selected.windows} windows · {selected.cliffs} observed cliffs
-        </p>
+        <div className="chips">
+          <span className="chip">
+            <span className="dot" />
+            {selected.date}
+          </span>
+          <span className="chip">
+            <b>{selected.laps}</b>&nbsp;lap rows
+          </span>
+          <span className="chip">
+            <b>{selected.windows}</b>&nbsp;windows
+          </span>
+          <span className="chip">
+            <b>{selected.cliffs}</b>&nbsp;observed cliffs
+          </span>
+          <span className="chip">{selected.distance} scheduled laps</span>
+        </div>
       )}
 
       {!race ? (

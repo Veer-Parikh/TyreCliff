@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { EChartsOption } from "echarts";
 import { Chart } from "@/components/Chart";
+import { Slider } from "@/components/Slider";
 import { COLORS, axis, legend, tooltip } from "@/lib/chartTheme";
 import { FLAGS, caseFile, raceFile, raceIndex } from "@/lib/data";
 import type { Case, RaceFile, RaceIndexEntry } from "@/lib/data";
@@ -440,46 +441,36 @@ export default function PlaygroundPage() {
       ) : (
         <>
           <div className="controls">
-            <div className="control" style={{ minWidth: 220 }}>
-              <label htmlFor="fresh">
-                Fresh first lap (s): {fresh.toFixed(2)}
-              </label>
-              <input
-                id="fresh"
-                type="range"
-                min={Math.floor(minFresh * 20) / 20}
-                max={Math.ceil(maxFresh * 20) / 20}
-                step={0.05}
-                value={fresh}
-                onChange={(event) => setFresh(Number(event.target.value))}
-              />
-            </div>
-            <div className="control" style={{ minWidth: 220 }}>
-              <label htmlFor="deg">
-                Degradation (s/lap): {degradation.toFixed(3)}
-              </label>
-              <input
-                id="deg"
-                type="range"
-                min={0}
-                max={0.15}
-                step={0.005}
-                value={degradation}
-                onChange={(event) => setDegradation(Number(event.target.value))}
-              />
-            </div>
-            <div className="control" style={{ minWidth: 220 }}>
-              <label htmlFor="loss">Pit loss (s): {loss.toFixed(1)}</label>
-              <input
-                id="loss"
-                type="range"
-                min={5}
-                max={40}
-                step={0.5}
-                value={loss}
-                onChange={(event) => setLoss(Number(event.target.value))}
-              />
-            </div>
+            <Slider
+              id="fresh"
+              label="Fresh first lap (s)"
+              value={fresh}
+              min={Math.floor(minFresh * 20) / 20}
+              max={Math.ceil(maxFresh * 20) / 20}
+              step={0.05}
+              format={(v) => v.toFixed(2)}
+              onChange={setFresh}
+            />
+            <Slider
+              id="deg"
+              label="Degradation (s/lap)"
+              value={degradation}
+              min={0}
+              max={0.15}
+              step={0.005}
+              format={(v) => v.toFixed(3)}
+              onChange={setDegradation}
+            />
+            <Slider
+              id="loss"
+              label="Pit loss (s)"
+              value={loss}
+              min={5}
+              max={40}
+              step={0.5}
+              format={(v) => v.toFixed(1)}
+              onChange={setLoss}
+            />
             <div className="control">
               <label>Forecaster</label>
               <div className="tabs" style={{ marginBottom: 0 }}>
@@ -515,8 +506,12 @@ export default function PlaygroundPage() {
             </div>
             <div className="metric">
               <div className="label">Selected</div>
-              <div className={`value ${result.selected.stopLap === null ? "" : "accent"}`}>
-                {result.selected.stopLap === null ? "Stay out" : `Stop lap ${result.selected.stopLap}`}
+              <div style={{ marginTop: 6 }}>
+                {result.selected.stopLap === null ? (
+                  <span className="decision stay">STAY OUT</span>
+                ) : (
+                  <span className="decision pit">PIT · LAP {result.selected.stopLap}</span>
+                )}
               </div>
             </div>
             <div className="metric">

@@ -205,9 +205,10 @@ export default function StoryPage() {
   return (
     <div>
       <div className="hero">
+        <div className="kicker">2023–2025 · 70 real races · 8 forecasters</div>
         <h1>
-          Can you read the tyre cliff <span style={{ color: "var(--accent)" }}>early enough</span> to
-          act on it?
+          Can you read the tyre cliff{" "}
+          <span className="gradient-text no-wrap">early enough</span> to act on it?
         </h1>
         <p className="lede">
           TyreCliff forecasts F1 lap times from five laps of same-stint history at every lap-end
@@ -240,6 +241,7 @@ export default function StoryPage() {
       </div>
 
       <div className="section">
+        <div className="kicker">01</div>
         <h2>The decision</h2>
         <p>
           A driver&apos;s laps are getting slower. Pitting restores pace but costs pit-lane time —
@@ -251,6 +253,7 @@ export default function StoryPage() {
       </div>
 
       <div className="section">
+        <div className="kicker">02</div>
         <h2>The data</h2>
         <p>
           Formula 1 moved live timing behind an F1TV subscription in October 2026; the original
@@ -279,6 +282,7 @@ export default function StoryPage() {
       </div>
 
       <div className="section">
+        <div className="kicker">03</div>
         <h2>The forecast — and the upset</h2>
         <p>
           Eight forecasters, {accuracy[0]?.windows.toLocaleString()} held-out test windows each.
@@ -303,6 +307,7 @@ export default function StoryPage() {
       </div>
 
       <div className="section">
+        <div className="kicker">04</div>
         <h2>The cliff — two detector regimes</h2>
         <p>
           A cliff is a persistent 1-second slowdown relative to recent pace. Classification splits
@@ -342,6 +347,7 @@ export default function StoryPage() {
       </div>
 
       <div className="section">
+        <div className="kicker">05</div>
         <h2>The strategy — assumptions decide</h2>
         {strategy?.caseData ? (
           <>

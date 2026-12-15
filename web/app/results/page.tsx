@@ -28,8 +28,14 @@ function accuracyBar(rows: { model: string; mae: number; rmse: number }[]): ECha
   return {
     backgroundColor: "transparent",
     tooltip: { ...tooltip, trigger: "axis", axisPointer: { type: "shadow" } },
-    legend,
-    grid: { left: 150, right: 30, top: 30, bottom: 30 },
+    legend: {
+      ...legend,
+      data: [
+        { name: "MAE", itemStyle: { color: COLORS.blue } },
+        { name: "RMSE", itemStyle: { color: "#3a4152" } },
+      ],
+    },
+    grid: { left: 150, right: 60, top: 30, bottom: 30 },
     xAxis: { type: "value", name: "seconds", ...axis },
     yAxis: {
       type: "category",
@@ -45,7 +51,13 @@ function accuracyBar(rows: { model: string; mae: number; rmse: number }[]): ECha
           value: row.mae,
           itemStyle: { color: MODEL_COLORS[row.model] ?? COLORS.blue },
         })),
-        label: { show: true, position: "right", color: COLORS.muted, fontSize: 11 },
+        label: {
+          show: true,
+          position: "right",
+          color: COLORS.muted,
+          fontSize: 11,
+          formatter: (params) => Number(params.value).toFixed(3),
+        },
       },
       {
         name: "RMSE",

@@ -1,30 +1,30 @@
 /** Shared dark-theme chart styling so every page reads the same. */
 
 export const COLORS = {
-  text: "#e8ecf4",
-  muted: "#9aa4b8",
-  grid: "#262d3d",
-  panel: "#131722",
-  accent: "#ff2e3f",
-  blue: "#4da3ff",
-  green: "#3ddc84",
-  amber: "#ffc24d",
-  white: "#e8ecf4",
+  text: "#eef2f8",
+  muted: "#7d8a9c",
+  grid: "#222a38",
+  panel: "#10141c",
+  accent: "#ff3b4e",
+  blue: "#58a6ff",
+  green: "#3fd68c",
+  amber: "#ffb224",
+  white: "#eef2f8",
 } as const;
 
 export const COMPOUND_COLORS: Record<string, string> = {
-  SOFT: "#ff2e3f",
-  MEDIUM: "#ffc24d",
-  HARD: "#e8ecf4",
-  INTERMEDIATE: "#3ddc84",
-  WET: "#4da3ff",
+  SOFT: "#ff3b4e",
+  MEDIUM: "#ffb224",
+  HARD: "#eef2f8",
+  INTERMEDIATE: "#3fd68c",
+  WET: "#58a6ff",
 };
 
 export const MODEL_COLORS: Record<string, string> = {
-  last_value: "#4da3ff",
-  linear_trend: "#ff2e3f",
-  gradient_boosting: "#3ddc84",
-  scratch_rnn: "#ffc24d",
+  last_value: "#58a6ff",
+  linear_trend: "#ff3b4e",
+  gradient_boosting: "#3fd68c",
+  scratch_rnn: "#ffb224",
   scratch_lstm: "#ff8fb0",
   torch_gru: "#9d7bff",
   torch_lstm: "#5ce1e6",
@@ -34,6 +34,7 @@ export const MODEL_COLORS: Record<string, string> = {
 export const axis = {
   axisLine: { lineStyle: { color: COLORS.grid } },
   axisLabel: { color: COLORS.muted },
+  nameTextStyle: { color: COLORS.muted, fontSize: 11 },
   splitLine: { lineStyle: { color: COLORS.grid, opacity: 0.5 } },
 };
 
@@ -45,5 +46,5 @@ export const tooltip = {
 
 export const legend = {
   textStyle: { color: COLORS.muted },
-  inactiveColor: "#4a5163",
+  inactiveColor: "#414c5e",
 };

@@ -69,7 +69,7 @@ export function lapChartOption(
       name,
       type: "scatter",
       symbol: EXCLUDED_SYMBOL,
-      symbolSize: 9,
+      symbolSize: 12,
       itemStyle: { color },
       data: group.filter((r) => r.sec !== null).map((r) => [r.lap, r.sec]),
     });
@@ -81,23 +81,34 @@ export function lapChartOption(
     type: "line",
     yAxisIndex: 1,
     showSymbol: false,
-    lineStyle: { color: "#4a5163", width: 1 },
+    lineStyle: { color: COLORS.blue, width: 1.5, opacity: 0.85 },
     data: tempRows.map((r) => [r.lap, r.temp]),
   });
 
-  if (cliffLaps.length > 0 && series.length > 0) {
-    (series[0] as Record<string, unknown>).markLine = {
-      symbol: "none",
-      lineStyle: { color: COLORS.accent, type: "dashed", opacity: 0.7 },
-      label: { color: COLORS.accent, fontSize: 10, formatter: "cliff" },
-      data: cliffLaps.map((lap) => ({ xAxis: lap })),
-    };
+  if (cliffLaps.length > 0) {
+    series.push({
+      name: "cliff",
+      type: "line",
+      data: [],
+      showSymbol: false,
+      markLine: {
+        symbol: "none",
+        lineStyle: { color: COLORS.accent, type: "dashed", opacity: 0.7 },
+        label: { color: COLORS.accent, fontSize: 10, formatter: "cliff" },
+        data: cliffLaps.map((lap) => ({ xAxis: lap })),
+      },
+    });
   }
 
   return {
     backgroundColor: "transparent",
     tooltip: { ...tooltip, trigger: "axis" },
-    legend,
+    legend: {
+      ...legend,
+      data: (series as unknown as { name?: string }[])
+        .map((s) => s.name)
+        .filter((name): name is string => name !== undefined && name !== "cliff"),
+    },
     grid: { left: 50, right: 55, top: 36, bottom: 34 },
     xAxis: { type: "value", name: "Lap", ...axis, min: 1 },
     yAxis: [

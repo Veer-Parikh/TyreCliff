@@ -311,6 +311,17 @@ export default function PredictionsPage() {
                 })}
               </tbody>
             </table>
+          <div className="chips" style={{ marginTop: 12 }}>
+            <span className="legend-chip">
+              <i style={{ background: COLORS.green }} /> |error| &lt; 0.5 s
+            </span>
+            <span className="legend-chip">
+              <i style={{ background: COLORS.amber }} /> &lt; 1.5 s
+            </span>
+            <span className="legend-chip">
+              <i style={{ background: COLORS.accent }} /> ≥ 1.5 s
+            </span>
+          </div>
           </div>
 
           <h2>Closest model per horizon</h2>
