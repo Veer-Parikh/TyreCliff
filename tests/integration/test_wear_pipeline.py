@@ -36,9 +36,7 @@ def test_wear_fit_scores_long_horizons(tmp_path: Path) -> None:
     dataset_path = tmp_path / "dataset.json"
     prepare(manifest, dataset_path)
     output = tmp_path / "wear.json"
-    result = evaluate(
-        dataset_path, output, horizons=3, bootstraps=3, min_compound_laps=1
-    )
+    result = evaluate(dataset_path, output, horizons=3, bootstraps=3, min_compound_laps=1)
     assert output.exists()
     assert result["weights"]["compounds"] == ["SOFT"]
     assert result["weights"]["recency"] in (0.0, 0.25, 0.5, 0.75, 1.0)

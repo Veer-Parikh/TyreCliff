@@ -156,7 +156,5 @@ def fit(rows, knot_ages: tuple[int, ...] = KNOT_AGES, minimum_laps: int = MIN_CO
         float(value)
         for value in coefficients[traffic_offset : traffic_offset + len(TRAFFIC_COLUMNS)]
     )
-    model = WearModel(
-        compounds, knot_ages, wear, intercepts, warmup, traffic, sigma, 0.0
-    )
+    model = WearModel(compounds, knot_ages, wear, intercepts, warmup, traffic, sigma, 0.0)
     return model, coefficients

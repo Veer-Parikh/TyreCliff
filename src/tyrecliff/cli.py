@@ -64,17 +64,11 @@ def main() -> int:
     plots.add_argument("--output-dir", type=Path, default=Path("artifacts/comparison-plots"))
     export = commands.add_parser("frontend-export", help="Write frontend data sidecars")
     export.add_argument("--dataset", type=Path, default=Path("data/processed/dataset.json"))
-    export.add_argument(
-        "--comparison", type=Path, default=Path("artifacts/comparison.json")
-    )
-    export.add_argument(
-        "--cases", type=Path, default=Path("artifacts/pit-strategy-cases.json")
-    )
+    export.add_argument("--comparison", type=Path, default=Path("artifacts/comparison.json"))
+    export.add_argument("--cases", type=Path, default=Path("artifacts/pit-strategy-cases.json"))
     export.add_argument("--races-dir", type=Path, default=Path("data/raw"))
     export.add_argument("--output", type=Path, default=Path("web/public/data"))
-    export.add_argument(
-        "--report-card", type=Path, default=Path("artifacts/report-card.json")
-    )
+    export.add_argument("--report-card", type=Path, default=Path("artifacts/report-card.json"))
     args = parser.parse_args()
 
     configure_logging(args.log_level)
@@ -103,9 +97,7 @@ def main() -> int:
             elif args.command == "wear":
                 from tyrecliff.pipeline.wear import evaluate as wear_evaluate
 
-                wear_evaluate(
-                    args.dataset, args.output, args.horizons, args.bootstraps, args.seed
-                )
+                wear_evaluate(args.dataset, args.output, args.horizons, args.bootstraps, args.seed)
             elif args.command == "report-card":
                 from tyrecliff.pipeline.report_card import grade
 

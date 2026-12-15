@@ -84,9 +84,7 @@ def _race_payload(races_root: Path, entry: dict, windows: list[dict]) -> dict:
             if "weather_data.csv" in archive.namelist()
             else ""
         )
-    laps = sorted(
-        (prepare_lap(row) for row in rows), key=lambda lap: (int(lap.driver), lap.number)
-    )
+    laps = sorted((prepare_lap(row) for row in rows), key=lambda lap: (int(lap.driver), lap.number))
     temperatures = temperatures_at_lap_ends(rows, weather_text)
     ordered = sorted(
         zip(laps, temperatures, strict=True),

@@ -23,8 +23,13 @@ def validate_windows(dataset: dict) -> None:
     for race, split in dataset["splits"].items():
         partitions[split].append(int(race.split("/")[0]))
     train, validation, test = partitions.values()
-    if not (train and validation and test and max(train) < min(validation)
-            and max(validation) < min(test)):
+    if not (
+        train
+        and validation
+        and test
+        and max(train) < min(validation)
+        and max(validation) < min(test)
+    ):
         raise ValueError("Dataset split is missing a partition or violates season chronology")
     history_size = dataset["settings"]["history"]
     seen = set()
@@ -108,8 +113,9 @@ def evaluate(dataset_path: Path, output_path: Path, target_mode: str = "pace_off
                 errors[(window["split"], window["compound"], horizon, name)].append(
                     forecast - actual
                 )
-        logger.info("baseline_horizon horizon=%s train=%s scored=%s",
-                    horizon, len(training), len(scoring))
+        logger.info(
+            "baseline_horizon horizon=%s train=%s scored=%s", horizon, len(training), len(scoring)
+        )
     metrics = [
         {
             "split": split,

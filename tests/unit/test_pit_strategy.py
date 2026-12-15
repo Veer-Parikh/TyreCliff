@@ -24,7 +24,6 @@ def test_pit_loss_and_tyre_reset_are_charged_once():
         result.plan_for(11)
 
 
-
 def test_current_degradation_extends_the_carry_forward():
     result = simulate(
         cutoff_lap=5,

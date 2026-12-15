@@ -192,9 +192,7 @@ def cliff_recovery(seasons):
         for driver, segment, cliff_lap, baseline in windows:
             observed += 1
             followup = [
-                seconds
-                for lap, _, _, seconds in segment
-                if cliff_lap < lap <= cliff_lap + 5
+                seconds for lap, _, _, seconds in segment if cliff_lap < lap <= cliff_lap + 5
             ]
             if not followup:
                 no_followup += 1
@@ -205,8 +203,7 @@ def cliff_recovery(seasons):
                 continue
             not_recovered += 1
             specific = not any(
-                other_driver != driver
-                and slowed_in_window(other_laps, cliff_lap, cliff_lap + 2)
+                other_driver != driver and slowed_in_window(other_laps, cliff_lap, cliff_lap + 2)
                 for other_driver, other_laps in race.items()
             )
             if specific:
@@ -251,8 +248,10 @@ def summarize(values):
     if not values:
         return {"n": 0}
     ordered = sorted(values)
+
     def quantile(fraction):
         return ordered[min(len(ordered) - 1, int(fraction * len(ordered)))]
+
     return {
         "n": len(ordered),
         "median": round(median(ordered), 3),

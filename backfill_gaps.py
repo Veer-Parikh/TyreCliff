@@ -45,9 +45,7 @@ def join_gaps(lap_rows, interval_rows, session_start):
             leader = float(row["gap_to_leader"])
         except (KeyError, TypeError, ValueError):
             continue  # lapped-car rows carry "+1 LAP" instead of seconds
-        by_driver.setdefault(int(row["driver_number"]), []).append(
-            (delta, interval, leader)
-        )
+        by_driver.setdefault(int(row["driver_number"]), []).append((delta, interval, leader))
     for rows in by_driver.values():
         rows.sort()
     laps: dict[int, list[tuple[float, int]]] = {}
@@ -55,9 +53,7 @@ def join_gaps(lap_rows, interval_rows, session_start):
         start = elapsed_seconds(row["Time"])
         if start is None:
             continue
-        laps.setdefault(int(row["DriverNumber"]), []).append(
-            (start, int(row["LapNumber"]))
-        )
+        laps.setdefault(int(row["DriverNumber"]), []).append((start, int(row["LapNumber"])))
     gaps = []
     for driver, driver_laps in laps.items():
         driver_laps.sort()
@@ -76,8 +72,7 @@ def patch_zip(path, gaps):
         entries = [(info, original.read(info.filename)) for info in original.infolist()]
     rows = ["DriverNumber,LapNumber,Interval,GapToLeader"]
     rows.extend(
-        f"{driver},{lap},{interval:.3f},{leader:.3f}"
-        for driver, lap, interval, leader in gaps
+        f"{driver},{lap},{interval:.3f},{leader:.3f}" for driver, lap, interval, leader in gaps
     )
     with ZipFile(buffer, "w") as patched:
         for info, payload in entries:
@@ -97,9 +92,7 @@ def main():
                 continue
             metadata = json.loads(archive.read("metadata.json"))
             lap_rows = list(csv.DictReader(io.StringIO(archive.read("laps.csv").decode())))
-        race = Race(
-            **{key: value for key, value in metadata["race"].items() if key != "session"}
-        )
+        race = Race(**{key: value for key, value in metadata["race"].items() if key != "session"})
         fetched = source.fetch_intervals(race)
         if fetched is None:
             failed += 1

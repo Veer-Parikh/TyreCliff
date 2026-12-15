@@ -45,9 +45,7 @@ def wear_degradations(wear: dict) -> dict:
     knots = tuple(wear["weights"]["knot_ages"])
     out = {}
     for compound, vector in wear["weights"]["wear"].items():
-        change = (
-            curve_value(vector, old, knots) - curve_value(vector, young, knots)
-        )
+        change = curve_value(vector, old, knots) - curve_value(vector, young, knots)
         out[compound] = round(change / (old - young), 4)
     return out
 
@@ -135,11 +133,7 @@ def grade(
                 None,
             )
             window = windows.get((race, driver, decision)) if decision else None
-            if (
-                decision is None
-                or window is None
-                or not 0 < decision < stop_lap < scheduled[race]
-            ):
+            if decision is None or window is None or not 0 < decision < stop_lap < scheduled[race]:
                 ungraded += 1
                 continue
             history = window["history_seconds"]
@@ -179,6 +173,13 @@ def grade(
             stay_out = primary.stay_out
             recorded = primary.plan_for(stop_lap)
             margin = best.remaining_seconds - stay_out.remaining_seconds
+            best_stop = min(primary.stops, key=lambda plan: plan.remaining_seconds)
+            near = [
+                plan.stop_lap
+                for plan in primary.stops
+                if plan.remaining_seconds - best_stop.remaining_seconds < BEST_WINDOW_S
+            ]
+            breakeven = stay_out.remaining_seconds - (best_stop.remaining_seconds - PRIMARY_LOSS)
             grades.append(
                 {
                     "race_id": race,
@@ -192,16 +193,16 @@ def grade(
                     "best_stop_lap": best.stop_lap,
                     "best_s": round(best.remaining_seconds, 2),
                     "recorded_s": round(recorded.remaining_seconds, 2),
-                    "time_lost_s": round(
-                        recorded.remaining_seconds - best.remaining_seconds, 2
-                    ),
+                    "time_lost_s": round(recorded.remaining_seconds - best.remaining_seconds, 2),
                     "margin_s": round(margin, 2),
                     "best_window": [min(near), max(near)] if near else None,
                     "breakeven_pit_loss_s": round(breakeven, 2),
                     "decisiveness": (
                         "toss-up"
                         if abs(margin) < 0.5
-                        else "close" if abs(margin) < 2.0 else "clear"
+                        else "close"
+                        if abs(margin) < 2.0
+                        else "clear"
                     ),
                     "recorded_optimal": best.stop_lap == stop_lap,
                     "optimal_at_losses": optimal_at_losses,
@@ -236,10 +237,7 @@ def grade(
             "optimal_share_by_loss": {
                 str(int(loss)): (
                     round(
-                        sum(
-                            1 for entry in grades
-                            if entry["optimal_at_losses"][str(int(loss))]
-                        )
+                        sum(1 for entry in grades if entry["optimal_at_losses"][str(int(loss))])
                         / graded,
                         4,
                     )

@@ -74,10 +74,7 @@ def simulate(
         raise ValueError("Fresh-tyre degradation must be finite and nonnegative")
     if not isfinite(pit_loss_seconds) or pit_loss_seconds < 0:
         raise ValueError("Pit loss must be finite and nonnegative")
-    if (
-        not isfinite(current_degradation_seconds_per_lap)
-        or current_degradation_seconds_per_lap < 0
-    ):
+    if not isfinite(current_degradation_seconds_per_lap) or current_degradation_seconds_per_lap < 0:
         raise ValueError("Current-tyre degradation must be finite and nonnegative")
     traffic: tuple[float, ...] | None = None
     if traffic_seconds is not None:
@@ -99,8 +96,7 @@ def simulate(
     current = tuple(current_forecast[:remaining])
     tail = remaining - len(current)
     current += tuple(
-        current[-1] + current_degradation_seconds_per_lap * step
-        for step in range(1, tail + 1)
+        current[-1] + current_degradation_seconds_per_lap * step for step in range(1, tail + 1)
     )
     current_totals = tuple(
         accumulate(

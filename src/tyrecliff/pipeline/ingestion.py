@@ -113,8 +113,7 @@ def _race_snapshot(root: Path, race: Race, source: RaceSource) -> dict:
                     and metadata["race"] == identity
                     and metadata["source_version"] == source.version
                     and archive.testzip() is None
-                    and metadata["coverage"]
-                    == _coverage(archive.read("laps.csv").decode("utf-8"))
+                    and metadata["coverage"] == _coverage(archive.read("laps.csv").decode("utf-8"))
                 )
                 if valid:
                     return {
@@ -191,8 +190,7 @@ def collect(source: RaceSource, root: Path, seasons: list[int], race_round: int 
                 )
             except Exception as error:
                 logger.exception("race_failed season=%s round=%s", season, race.round_number)
-                failures.append(
-                    {**asdict(race), "stage": "race", "error": str(error)})
+                failures.append({**asdict(race), "stage": "race", "error": str(error)})
     report = {
         "generated_at": datetime.now(UTC).isoformat(),
         "source_version": source.version,

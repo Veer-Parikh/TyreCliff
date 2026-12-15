@@ -110,6 +110,7 @@ def _traffic_flags(gaps, driver, lap_number):
         return {}
     return {"dirty_air": gap < 2.0, "very_close": gap < 1.0}
 
+
 def _fuel_slope(laps, races) -> float:
     """Fuel/track-evolution slope per race lap, from cell-effect series.
 
@@ -172,19 +173,14 @@ def evaluate(
                 "compound": lap["compound"],
                 "age": lap["tyre_age"],
                 "seconds": lap["seconds"],
-                **_traffic_flags(
-                    gap_maps.get(cell[0], {}), lap["driver"], lap["number"]
-                ),
+                **_traffic_flags(gap_maps.get(cell[0], {}), lap["driver"], lap["number"]),
             }
             for lap in laps
         ]
         for cell, laps in by_cell.items()
     }
     rows = [
-        row
-        for cell, cell_laps in cell_rows.items()
-        if cell[0] in train_races
-        for row in cell_laps
+        row for cell, cell_laps in cell_rows.items() if cell[0] in train_races for row in cell_laps
     ]
     model, _ = fit(rows, minimum_laps=min_compound_laps)
     if not model.compounds:
@@ -196,9 +192,7 @@ def evaluate(
     replicates = []
     for _ in range(bootstraps):
         sample = rng.integers(0, len(cells), len(cells))
-        sample_rows = [
-            row for index in sample for row in cell_rows[cells[index]]
-        ]
+        sample_rows = [row for index in sample for row in cell_rows[cells[index]]]
         _, coefficients = fit(sample_rows, minimum_laps=min_compound_laps)
         curve_width = 1 + len(model.knot_ages)
         block = 1 + curve_width
@@ -210,14 +204,11 @@ def evaluate(
                     for i, name in enumerate(model.compounds)
                 },
                 "intercepts": {
-                    name: float(coefficients[i * block])
-                    for i, name in enumerate(model.compounds)
+                    name: float(coefficients[i * block]) for i, name in enumerate(model.compounds)
                 },
                 "warmup": tuple(
                     float(value)
-                    for value in coefficients[
-                        warmup_offset : warmup_offset + len(WARMUP_AGES)
-                    ]
+                    for value in coefficients[warmup_offset : warmup_offset + len(WARMUP_AGES)]
                 ),
                 "traffic": tuple(
                     float(value)
@@ -230,9 +221,7 @@ def evaluate(
             }
         )
     curve_sd = {
-        name: float(
-            np.std([curve_value(rep["wear"][name], CURVE_SD_AGE) for rep in replicates])
-        )
+        name: float(np.std([curve_value(rep["wear"][name], CURVE_SD_AGE) for rep in replicates]))
         for name in model.compounds
     }
 
@@ -287,9 +276,7 @@ def evaluate(
                 [
                     rep_mu
                     + model.recency * rep_recent
-                    + curve_value(
-                        rep["wear"][window["compound"]], target["tyre_age"]
-                    )
+                    + curve_value(rep["wear"][window["compound"]], target["tyre_age"])
                     + rep["intercepts"][window["compound"]]
                     + warmup_penalty(rep["warmup"], target["tyre_age"])
                     for rep, rep_mu, rep_recent in rep_parts

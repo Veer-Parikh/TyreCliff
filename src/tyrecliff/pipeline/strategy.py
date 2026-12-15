@@ -50,6 +50,30 @@ def replay_case(
     losses = case["pit_loss_seconds"]
     if not losses or len(set(losses)) != len(losses):
         raise ValueError("Supply distinct pit losses for sensitivity analysis")
+    wear = (
+        json.loads(Path(wear_path).read_text(encoding="utf-8")) if wear_path is not None else None
+    )
+    current_degradation = case.get("current_degradation_seconds_per_lap")
+    if current_degradation is None and wear is not None:
+        # Old-tyre pace degrades at the wear-curve slope at the decision age
+        # instead of being carried flat.
+        knots = tuple(wear["weights"]["knot_ages"])
+        vector = wear["weights"]["wear"].get(window["compound"])
+        current_degradation = (
+            max(0.0, curve_slope(vector, window["tyre_age"], knots)) if vector is not None else 0.0
+        )
+    traffic = None
+    if races_dir is not None and wear is not None:
+        gaps = gap_map(Path(races_dir), case["race_id"])
+        pits = rival_pits_by_race(dataset["laps"]).get(case["race_id"], {})
+        traffic = traffic_series(
+            gaps,
+            pits,
+            case["driver"],
+            cutoff + 1,
+            case["scheduled_laps"],
+            wear["weights"]["traffic"],
+        )
 
     runs = {
         loss: simulate(
