@@ -4,7 +4,7 @@ The project is complete on real data and now has an interactive frontend. Phase 
 
 A static Next.js frontend (ADR 0008, `web/`) presents the evaluation over a committed 28MB export bundle produced by `python -m tyrecliff frontend-export`: a story narrative, race explorer, results dashboard, strategy lab with live one-stop replay (TypeScript simulator port verified against Python at 1e-9 parity) and a prediction browser. All routes prerender static; no backend. The ADR 0007 Streamlit app remains until removal is confirmed. See the [frontend runbook](../docs/runbooks/frontend.md).
 
-Headline findings, corrected 2026-12-15 after an external review: recency dominance is real (80–90% of next-lap sensitivity on the most recent lap), but "last value wins" was an artefact of the 2023-fitted pace offset — under delta framing the boosted lag model wins both splits (test MAE 0.436 s vs 0.441 s). 219 of 448 labelled cliffs recover on the same tyres within five laps, so detection is re-scored on 229 persistent events and every model misses more than it matches. The frozen replay's 0.0 s fresh-tyre gain is superseded by a measured ~1.3 s difference-in-differences gain: Spain flips to pitting at every loss, Canada under last value, Imola stays out; stop laps rank earliest-first because measured worn-tyre pace is ≈flat. Phase 7 (wear curve, traffic, report card, 2026 exam) is planned.
+Headline findings, corrected 2026-12-15 after an external review: recency dominance is real (80–90% of next-lap sensitivity on the most recent lap), but "last value wins" was an artefact of the 2023-fitted pace offset — under delta framing the boosted lag model wins both splits (test MAE 0.436 s vs 0.441 s). 219 of 448 labelled cliffs recover on the same tyres within five laps, so detection is re-scored on 229 persistent events and every model misses more than it matches. The frozen replay's 0.0 s fresh-tyre gain is superseded by a measured ~1.3 s difference-in-differences gain: Spain flips to pitting at every loss, Canada under last value, Imola stays out. Stop laps ranked earliest-first under the flat old-tyre carry; the ADR 0011 curve-slope carry plus traffic penalties restores interior stop windows. Phase 7 (wear curve, traffic, report card, 2026 exam) is planned.
 
 Step 2 (wear decomposition, ADR 0009) is built, measured and rebuilt once: the first pooled
 design tied last value at 5–15 laps but its curves were confounded; the identification rebuild
@@ -19,10 +19,14 @@ work (undercut and position effects for genuine stop windows).
 
 Step 4 (pit-wall report card) is complete and is now the site home: `tyrecliff report-card`
 grades 1,814 of 2,531 recorded stops at a decision cutoff three laps before each call under
-[ADR 0010](../docs/decisions/0010-pit-wall-report-card.md) — optimal-call share 0.7%, median
-time lost 5.7 s, with the model's conditionality (undercuts, position and neutralizations
-ignored) shown on the page. Phase 7 keeps: step 3's undercut/position effects for genuine stop
-windows, calibrated cliff probability, and step 5's frozen 2026 exam.
+[ADR 0010](../docs/decisions/0010-pit-wall-report-card.md). After the step-3 second pass
+([ADR 0011](../docs/decisions/0011-traffic-and-window-reporting.md): per-lap traffic penalties
+from collected gaps with a clean-air window, curve-slope old-tyre carry, best-stop windows and
+break-even pit loss) the optimal-call share is 2.2%, median time lost 1.8 s, and 771 of 1,308
+stop-recommended grades pick an interior stop (median window 5 laps). The three frozen cases
+recommend stay-out (break-even 17.4 / −6.1 / 8.5 s against the 20–26 s grid): their recorded
+calls were positional. Phase 7 keeps: calibrated cliff probability, and step 5's frozen 2026
+exam.
 
 - [Frontend runbook](../docs/runbooks/frontend.md) · [ADR 0008](../docs/decisions/0008-static-nextjs-frontend.md)
 - [Step 1 corrections audit](../docs/audits/2026-12-15-step1-corrections.md) · [Phase 7 plan](../docs/plans/phases/phase-7-wear-and-report-card.md)

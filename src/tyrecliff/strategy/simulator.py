@@ -51,8 +51,16 @@ def simulate(
     fresh_tyre: FreshTyre,
     pit_loss_seconds: float,
     current_degradation_seconds_per_lap: float = 0.0,
+    traffic_seconds: Sequence[float] | None = None,
+    rejoin_penalty_seconds: float = 0.0,
+    rejoin_window: int = 0,
 ) -> Replay:
-    """Keep the current tyres through pit-in and reset pace on the next lap."""
+    """Keep the current tyres through pit-in and reset pace on the next lap.
+
+    ``traffic_seconds`` adds a per-lap dirty-air penalty to every remaining lap
+    of both branches; ``rejoin_penalty_seconds`` over ``rejoin_window`` laps
+    charges the stop branches for rejoining in traffic after the stop.
+    """
     if not (type(cutoff_lap) is int and type(race_laps) is int and 0 < cutoff_lap < race_laps):
         raise ValueError("Cutoff and scheduled distance must be integer laps with laps remaining")
     if len(current_forecast) == 0 or any(
@@ -71,6 +79,19 @@ def simulate(
         or current_degradation_seconds_per_lap < 0
     ):
         raise ValueError("Current-tyre degradation must be finite and nonnegative")
+    traffic: tuple[float, ...] | None = None
+    if traffic_seconds is not None:
+        traffic = tuple(traffic_seconds)
+        if len(traffic) != race_laps - cutoff_lap or any(
+            not isfinite(value) or value < 0 for value in traffic
+        ):
+            raise ValueError(
+                "Traffic penalties must cover the remaining laps, finite and nonnegative"
+            )
+    if not isfinite(rejoin_penalty_seconds) or rejoin_penalty_seconds < 0:
+        raise ValueError("Rejoin penalty must be finite and nonnegative")
+    if type(rejoin_window) is not int or rejoin_window < 0:
+        raise ValueError("Rejoin window must be a nonnegative integer")
 
     remaining = race_laps - cutoff_lap
     # Carry the last forecast forward past the horizon, degrading at the
@@ -81,12 +102,21 @@ def simulate(
         current[-1] + current_degradation_seconds_per_lap * step
         for step in range(1, tail + 1)
     )
-    current_totals = tuple(accumulate(current, initial=0.0))
-    fresh_totals = tuple(
+    current_totals = tuple(
         accumulate(
-            (fresh_tyre.first_lap_seconds + age * degradation for age in range(remaining - 1)),
+            (
+                seconds + (traffic[index] if traffic else 0.0)
+                for index, seconds in enumerate(current)
+            ),
             initial=0.0,
         )
+    )
+    fresh_laps = tuple(
+        fresh_tyre.first_lap_seconds + age * degradation for age in range(remaining - 1)
+    )
+    fresh_totals = tuple(accumulate(fresh_laps, initial=0.0))
+    traffic_after = tuple(
+        (sum(traffic[before:]) if traffic else 0.0) for before in range(remaining)
     )
     return Replay(
         stay_out=Plan(None, current_totals[-1], 0.0, 0.0),
@@ -94,7 +124,9 @@ def simulate(
             Plan(
                 cutoff_lap + before_stop,
                 current_totals[before_stop],
-                fresh_totals[remaining - before_stop],
+                fresh_totals[remaining - before_stop]
+                + traffic_after[before_stop]
+                + rejoin_penalty_seconds * min(rejoin_window, remaining - before_stop),
                 pit_loss_seconds,
             )
             for before_stop in range(1, remaining)

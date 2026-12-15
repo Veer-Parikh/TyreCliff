@@ -1,15 +1,29 @@
 """Build a replay using only the selected prepared window's observed history."""
 
+import json
 import logging
 from math import isfinite
+from pathlib import Path
 
 from tyrecliff.models.baselines import linear_trend
+from tyrecliff.models.wear import curve_slope
 from tyrecliff.strategy.simulator import FreshTyre, Replay, simulate
+from tyrecliff.strategy.traffic import (
+    gap_map,
+    rival_pits_by_race,
+    traffic_series,
+)
 
 logger = logging.getLogger(__name__)
 
 
-def replay_case(dataset: dict, case: dict, forecaster=linear_trend) -> dict[float, Replay]:
+def replay_case(
+    dataset: dict,
+    case: dict,
+    forecaster=linear_trend,
+    wear_path: Path | None = None,
+    races_dir: Path | None = None,
+) -> dict[float, Replay]:
     if dataset["schema_version"] != 1:
         raise ValueError("Unsupported prepared schema")
     cutoff = case["cutoff_lap"]
@@ -44,9 +58,10 @@ def replay_case(dataset: dict, case: dict, forecaster=linear_trend) -> dict[floa
             current_forecast=forecasts,
             fresh_tyre=fresh,
             pit_loss_seconds=loss,
-            current_degradation_seconds_per_lap=case.get(
-                "current_degradation_seconds_per_lap", 0.0
-            ),
+            current_degradation_seconds_per_lap=current_degradation or 0.0,
+            traffic_seconds=traffic,
+            rejoin_penalty_seconds=case.get("rejoin_penalty_seconds", 0.0),
+            rejoin_window=case.get("rejoin_window", 0),
         )
         for loss in sorted(losses)
     }

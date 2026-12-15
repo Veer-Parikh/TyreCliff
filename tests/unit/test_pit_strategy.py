@@ -47,6 +47,44 @@ def test_current_degradation_extends_the_carry_forward():
         )
 
 
+def test_traffic_penalties_apply_per_lap_and_rejoin_charges_stops():
+    result = simulate(
+        cutoff_lap=7,
+        race_laps=10,
+        current_forecast=[90.0, 90.0],
+        fresh_tyre=FreshTyre(88.0, 0.0),
+        pit_loss_seconds=20.0,
+        traffic_seconds=[1.0, 2.0, 3.0],
+        rejoin_penalty_seconds=1.5,
+        rejoin_window=2,
+    )
+    # Traffic charges every remaining lap of the stay-out branch.
+    assert result.stay_out.remaining_seconds == pytest.approx(90.0 * 3 + 6.0)
+    # Stop at lap 8: one old lap with its penalty, two fresh laps with the
+    # remaining penalties plus the rejoin penalty on both rejoin laps.
+    assert result.plan_for(8).remaining_seconds == pytest.approx(
+        91.0 + 88.0 + 88.0 + 5.0 + 3.0 + 20.0
+    )
+    with pytest.raises(ValueError, match="Traffic penalties"):
+        simulate(
+            cutoff_lap=7,
+            race_laps=10,
+            current_forecast=[90.0],
+            fresh_tyre=FreshTyre(88.0, 0.0),
+            pit_loss_seconds=20.0,
+            traffic_seconds=[1.0],
+        )
+    with pytest.raises(ValueError, match="Rejoin penalty"):
+        simulate(
+            cutoff_lap=7,
+            race_laps=10,
+            current_forecast=[90.0],
+            fresh_tyre=FreshTyre(88.0, 0.0),
+            pit_loss_seconds=20.0,
+            rejoin_penalty_seconds=-1.0,
+        )
+
+
 def test_three_race_fixture_exercises_pit_stay_and_sensitivity():
     fixture = Path(__file__).resolve().parents[1] / "fixtures" / "pit_strategy.json"
     dataset = json.loads(fixture.read_text(encoding="utf-8"))

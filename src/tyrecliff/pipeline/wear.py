@@ -12,14 +12,11 @@ warm-up penalty. With a flat curve and recency one this reduces to copying
 recent pace; dirty-air flags act as nuisance covariates at fit time.
 """
 
-import csv
-import io
 import json
 import logging
 import math
 from collections import defaultdict
 from pathlib import Path
-from zipfile import ZipFile
 
 import numpy as np
 
@@ -34,6 +31,7 @@ from tyrecliff.models.wear import (
     warmup_penalty,
     wear_basis,
 )
+from tyrecliff.strategy.traffic import gap_map
 
 logger = logging.getLogger(__name__)
 HORIZONS = 15
@@ -104,21 +102,6 @@ def _recency(model, windows, table, fuel_slope):
                 scores[rho][1] += 1
     return min((total / n if n else math.inf, rho) for rho, (total, n) in scores.items())[1]
 
-def _gap_map(raw_dir: Path, race_id: str) -> dict:
-    """(driver, lap) -> gap to the car ahead in seconds, from the race zip."""
-    season, round_number = race_id.split("/")
-    path = raw_dir / season / f"round-{int(round_number):02d}-race.zip"
-    if not path.exists():
-        return {}
-    with ZipFile(path) as archive:
-        if "gaps.csv" not in archive.namelist():
-            return {}
-        rows = csv.DictReader(io.StringIO(archive.read("gaps.csv").decode()))
-        return {
-            (str(int(row["DriverNumber"])), int(row["LapNumber"])): float(row["Interval"])
-            for row in rows
-        }
-
 
 def _traffic_flags(gaps, driver, lap_number):
     """Dirty-air nuisance flags for one lap; missing gap data yields none."""
@@ -179,7 +162,7 @@ def evaluate(
     train_races = [
         race for race, split in dataset["splits"].items() if split in ("train", "validation")
     ]
-    gap_maps = {race: _gap_map(raw_dir, race) for race in train_races}
+    gap_maps = {race: gap_map(raw_dir, race) for race in train_races}
     fuel_slope = _fuel_slope(dataset["laps"], set(train_races))
     cell_rows = {
         cell: [

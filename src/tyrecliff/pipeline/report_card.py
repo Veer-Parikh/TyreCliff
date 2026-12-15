@@ -18,8 +18,9 @@ from pathlib import Path
 
 from tyrecliff.core.artifacts import atomic_write, json_text
 from tyrecliff.models.baselines import linear_trend
-from tyrecliff.models.wear import curve_value
+from tyrecliff.models.wear import curve_slope, curve_value
 from tyrecliff.strategy.simulator import FreshTyre, simulate
+from tyrecliff.strategy.traffic import gap_map, rival_pits_by_race, traffic_series
 
 logger = logging.getLogger(__name__)
 HORIZON = 3
@@ -29,6 +30,8 @@ PRIMARY_LOSS = 23.0
 # Median fresh-tyre gain per season, difference-in-differences audit of 2026-12-15.
 FRESH_GAIN = {"2023": 1.29, "2024": 1.42, "2025": 1.30}
 WEAR_CURVE_AGES = (5, 30)
+# Stops within this many seconds of the best stop form the reported window.
+BEST_WINDOW_S = 0.5
 
 
 def wear_degradations(wear: dict) -> dict:
@@ -49,7 +52,7 @@ def wear_degradations(wear: dict) -> dict:
     return out
 
 
-def _replay(context, race, decision, history, fresh, loss):
+def _replay(context, race, decision, history, fresh, loss, current_degradation, traffic):
     forecasts = tuple(linear_trend(history, lead) for lead in range(1, HORIZON + 1))
     return simulate(
         cutoff_lap=decision,
@@ -57,6 +60,8 @@ def _replay(context, race, decision, history, fresh, loss):
         current_forecast=forecasts,
         fresh_tyre=fresh,
         pit_loss_seconds=loss,
+        current_degradation_seconds_per_lap=current_degradation,
+        traffic_seconds=traffic,
     )
 
 
@@ -64,6 +69,7 @@ def grade(
     dataset_path: Path,
     output_path: Path,
     wear_path: Path = Path("artifacts/wear.json"),
+    races_dir: Path = Path("data/raw"),
 ) -> dict:
     dataset = json.loads(dataset_path.read_text(encoding="utf-8"))
     if dataset["schema_version"] != 1:
@@ -89,6 +95,26 @@ def grade(
     for driver_laps in eligible.values():
         driver_laps.sort(key=lambda entry: entry["number"])
     degradations = wear_degradations(wear)
+    knots = tuple(wear["weights"]["knot_ages"])
+    traffic_coeff = wear["weights"]["traffic"]
+    pits_by_race = rival_pits_by_race(laps)
+    gap_cache: dict = {}
+    traffic_cache: dict = {}
+
+    def traffic_for(race, driver):
+        if race not in gap_cache:
+            gap_cache[race] = gap_map(races_dir, race)
+        key = (race, driver)
+        if key not in traffic_cache:
+            traffic_cache[key] = traffic_series(
+                gap_cache[race],
+                pits_by_race.get(race, {}),
+                driver,
+                1,
+                scheduled[race],
+                traffic_coeff,
+            )
+        return traffic_cache[key]
 
     context = {"scheduled": scheduled}
     grades = []
@@ -122,6 +148,9 @@ def grade(
                 # No usable wear curve (scarce compound, unphysical slope): ungradeable.
                 ungraded += 1
                 continue
+            vector = wear["weights"]["wear"].get(compound)
+            current_degradation = max(0.0, curve_slope(vector, window["tyre_age"], knots))
+            traffic = traffic_for(race, driver)[decision:]
             fresh = FreshTyre(
                 first_lap_seconds=history[-1] - gain,
                 degradation_seconds_per_lap=degradation,
@@ -129,7 +158,16 @@ def grade(
             optimal_at_losses = {}
             primary = None
             for loss in PIT_LOSSES:
-                replay = _replay(context, race, decision, history, fresh, loss)
+                replay = _replay(
+                    context,
+                    race,
+                    decision,
+                    history,
+                    fresh,
+                    loss,
+                    current_degradation,
+                    traffic,
+                )
                 best = replay.recommended
                 optimal_at_losses[str(int(loss))] = best.stop_lap == stop_lap
                 if loss == PRIMARY_LOSS:
@@ -158,6 +196,8 @@ def grade(
                         recorded.remaining_seconds - best.remaining_seconds, 2
                     ),
                     "margin_s": round(margin, 2),
+                    "best_window": [min(near), max(near)] if near else None,
+                    "breakeven_pit_loss_s": round(breakeven, 2),
                     "decisiveness": (
                         "toss-up"
                         if abs(margin) < 0.5
@@ -182,10 +222,11 @@ def grade(
             "fresh_gain_by_season": FRESH_GAIN,
             "fresh_degradation_by_compound": degradations,
             "degradation_source": (
-                f"wear-curve slope {WEAR_CURVE_AGES[0]}→{WEAR_CURVE_AGES[1]} "
-                f"from {wear_path.name}"
+                f"fresh: wear-curve slope {WEAR_CURVE_AGES[0]}→{WEAR_CURVE_AGES[1]}; old: "
+                f"curve slope at decision tyre age; from {wear_path.name}"
             ),
-            "note": "measured assumptions; old-tyre pace carried flat (worn slope ~ 0)",
+            "traffic": "recorded gap penalties with clean-air window after rival pits",
+            "note": "measured assumptions incl. traffic; rejoin penalty off",
         },
         "summary": {
             "graded": graded,

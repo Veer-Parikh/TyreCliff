@@ -61,6 +61,9 @@ export interface SimulateOptions {
   freshTyre: FreshTyre;
   pitLossSeconds: number;
   currentDegradationSecondsPerLap?: number;
+  trafficSeconds?: number[];
+  rejoinPenaltySeconds?: number;
+  rejoinWindow?: number;
 }
 
 /** One-stop counterfactuals from one fixed lap-end forecast. */
@@ -72,6 +75,9 @@ export function simulate(options: SimulateOptions): Replay {
     freshTyre,
     pitLossSeconds,
     currentDegradationSecondsPerLap,
+    trafficSeconds,
+    rejoinPenaltySeconds,
+    rejoinWindow,
   } = options;
   if (
     !Number.isInteger(cutoffLap) ||
@@ -103,16 +109,46 @@ export function simulate(options: SimulateOptions): Replay {
   if (!Number.isFinite(currentDegradation) || currentDegradation < 0) {
     throw new Error("Current-tyre degradation must be finite and nonnegative");
   }
+  const rejoinPenalty = rejoinPenaltySeconds ?? 0;
+  if (!Number.isFinite(rejoinPenalty) || rejoinPenalty < 0) {
+    throw new Error("Rejoin penalty must be finite and nonnegative");
+  }
+  const rejoinLaps = rejoinWindow ?? 0;
+  if (!Number.isInteger(rejoinLaps) || rejoinLaps < 0) {
+    throw new Error("Rejoin window must be a nonnegative integer");
+  }
+  let traffic: number[] | null = null;
+  if (trafficSeconds !== undefined) {
+    traffic = trafficSeconds;
+    if (
+      traffic.length !== raceLaps - cutoffLap ||
+      traffic.some((value) => !Number.isFinite(value) || value < 0)
+    ) {
+      throw new Error(
+        "Traffic penalties must cover the remaining laps, finite and nonnegative",
+      );
+    }
+  }
 
   const remaining = raceLaps - cutoffLap;
   const current = currentForecast.slice(0, remaining);
   while (current.length < remaining) {
     current.push(current[current.length - 1] + currentDegradation);
   }
-  const currentTotals = prefixSums(current);
+  const currentTotals = prefixSums(
+    current.map((seconds, index) => seconds + (traffic ? traffic[index] : 0)),
+  );
   const freshTotals = prefixSums(
     Array.from({ length: remaining - 1 }, (_, age) => freshTyre.firstLapSeconds + age * degradation),
   );
+  const trafficAfter: number[] = [];
+  if (traffic) {
+    let suffix = 0;
+    for (let index = remaining - 1; index >= 0; index -= 1) {
+      suffix += traffic[index];
+      trafficAfter[index] = suffix;
+    }
+  }
   const stayOut: Plan = {
     stopLap: null,
     currentTyreSeconds: currentTotals[remaining],
@@ -124,7 +160,10 @@ export function simulate(options: SimulateOptions): Replay {
     stops.push({
       stopLap: cutoffLap + beforeStop,
       currentTyreSeconds: currentTotals[beforeStop],
-      freshTyreSeconds: freshTotals[remaining - beforeStop],
+      freshTyreSeconds:
+        freshTotals[remaining - beforeStop] +
+        (traffic ? trafficAfter[beforeStop] : 0) +
+        rejoinPenalty * Math.min(rejoinLaps, remaining - beforeStop),
       pitLossSeconds,
     });
   }

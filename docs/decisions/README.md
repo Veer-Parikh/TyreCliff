@@ -10,6 +10,7 @@
 - [ADR 0008 · Static Next.js frontend](0008-static-nextjs-frontend.md)
 - [ADR 0009 · Wear decomposition with bootstrap uncertainty](0009-wear-decomposition.md)
 - [ADR 0010 · Pit-wall report card grading protocol](0010-pit-wall-report-card.md)
+- [ADR 0011 · Traffic penalties, clean air and stop-window reporting](0011-traffic-and-window-reporting.md)
 - [Open decisions](open-decisions.md)
 
 For each ADR record its date, status, context, selected approach and consequences. If superseded, link the replacement from both records.

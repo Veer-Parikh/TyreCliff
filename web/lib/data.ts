@@ -205,6 +205,8 @@ export interface ReportGrade {
   recorded_s: number;
   time_lost_s: number;
   margin_s: number;
+  best_window: [number, number] | null;
+  breakeven_pit_loss_s: number;
   decisiveness: "toss-up" | "close" | "clear";
   recorded_optimal: boolean;
   optimal_at_losses: Record<string, boolean>;

@@ -38,13 +38,17 @@ under flat old-tyre pace".
 Step 3 status 2026-12-15: gap-to-car-ahead collected for all 70 races
 (`backfill_gaps.py`, OpenF1 `/intervals` joined to laps on the elapsed-time timeline;
 70,924 rows, 52.4% of laps within 2 s of the car ahead, 32.2% within 1 s). Dirty-air flags
-enter the wear fit as nuisance columns (+0.134 s at <2 s, +0.188 s at <1 s). The strategy
-simulator gained `current_degradation_seconds_per_lap` for the old-tyre carry-forward with
-Python/TypeScript parity regenerated at 1e-9 and a Strategy-lab slider. Demo: at a 0.03 s/lap
-old-tyre rate the Emilia case flips from mixed stay/pit to pitting, but every recommended stop
-lap stays the earliest feasible one — with worn-net pace ≈ 0 and fresh-net pace positive, no
-degradation rate produces an interior optimum. Stop windows therefore need undercut and track
-position effects, which remain open here.
+enter the wear fit as nuisance columns (+0.134 s at <2 s, +0.188 s at <1 s). Second pass
+(ADR 0011): the simulator charges per-lap traffic penalties from the collected gaps on both
+branches and zeroes them for 3 laps after a rival in our traffic pits; stop branches can carry
+a rejoin penalty (default off). Old-tyre carry-forward degrades at the wear-curve slope at
+the decision tyre age in `replay_case` and the report card. Parity fixtures cover traffic and
+rejoin at 1e-9. Report card reports best-stop windows and break-even pit loss: 771 of 1,308
+stop-recommended grades pick an interior stop (median window 5 laps); median break-even
+49.5 s where stopping is recommended. The three frozen cases recommend stay-out (break-even
+17.4 / −6.1 / 8.5 s vs the 20–26 s grid): their recorded calls were positional. Undercut and
+position effects remain open here; they are not representable in a single-driver time
+counterfactual.
 
 Done when: replays pick sensible stop windows, not the first feasible lap, and the break-even
 sensitivity is computed against measured rather than assumed fresh-tyre gain.

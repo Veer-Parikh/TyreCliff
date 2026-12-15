@@ -47,6 +47,20 @@ def curve_value(wear_vector, age, knot_ages: tuple[int, ...] = KNOT_AGES) -> flo
     return float(np.asarray(wear_vector) @ basis)
 
 
+def curve_slope(
+    wear_vector,
+    age,
+    knot_ages: tuple[int, ...] = KNOT_AGES,
+    span: int = 5,
+) -> float:
+    """Secant slope of the wear curve over [age, age+span], capped at the last knot."""
+    end = min(age + span, knot_ages[-1])
+    if end <= age:
+        return 0.0
+    value = curve_value(wear_vector, end, knot_ages) - curve_value(wear_vector, age, knot_ages)
+    return value / (end - age)
+
+
 def warmup_penalty(warmup, age) -> float:
     """Explicit warm-up penalty for the first two laps of a stint."""
     if age in WARMUP_AGES:

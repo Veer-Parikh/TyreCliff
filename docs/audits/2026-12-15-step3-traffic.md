@@ -73,3 +73,33 @@ forecaster), recommended stop per pit loss in {20, 23, 26} s:
   "+1 LAP" are skipped; 990–1,117 joined laps per race against ~1,100 eligible laps.
 - **Parity holds**: regenerated fixtures include degradation scenarios at 0.04/0.08/0.12 s/lap
   and the TypeScript port matches Python at 1e-9 (`npm test`, 3/3).
+
+## Second pass: traffic penalties, clean air, windows and break-even
+
+- Date: 2026-12-15 · same scope, extended to the simulator and report card (ADR 0011).
+- `strategy/traffic.py` charges per-lap dirty-air penalties from `gaps.csv` (`Interval`;
+  +0.134 s under 2 s, +0.188 s under 1 s, additive) on both branches and zeroes them for
+  three laps after a rival inside our traffic pits; `rejoin_penalty_seconds` /
+  `rejoin_window` charge stop branches for rejoining in traffic (default off).
+- Old-tyre carry-forward degrades at the wear-curve secant slope at the decision tyre age
+  (span five, capped at knot 40, clipped at zero) in `replay_case` and the report card.
+- Report card: `best_window` = contiguous stop laps within 0.5 s of the best-stop total;
+  `breakeven_pit_loss_s` = stay-out minus the best stop's loss-free total.
+
+| Measure | Value |
+| --- | --- |
+| Graded stops | 1,814 |
+| Recommended stay-out | 506 (was 1,060 under flat carry) |
+| Stop-recommended grades | 1,308, of which 771 interior |
+| Median best-stop window | 5 laps (max 10) |
+| Median break-even, stop-recommended | 49.5 s vs 20–26 s grid |
+| Stops never paying at grid losses | 28% |
+| Optimal-call share / median time lost | 2.2% / 1.8 s (was 0.7% / 5.7 s) |
+| Frozen-case break-even (Spain / Imola / Canada) | 17.4 / −6.1 / 8.5 s → stay-out |
+| Parity scenarios | 8, TypeScript at 1e-9 (`npm test` 3/3) |
+
+Reading: the curve-slope carry plus traffic penalties restores interior stop windows on the
+collection — most earliest-first stops under the flat carry were an artefact of flat old-tyre
+pace — and break-even quantifies when pitting pays against measured quantities. The frozen
+cases stay stay-out: their recorded calls were positional, and the one-stop time model says
+so rather than manufacturing a window. Undercut remains open phase-7 work.

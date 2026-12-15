@@ -133,6 +133,7 @@ export default function HomePage() {
               <th className="num">Best window</th>
               <th className="num">Recorded</th>
               <th className="num">Time lost</th>
+              <th className="num">Break-even</th>
               <th>Verdict</th>
             </tr>
           </thead>
@@ -159,7 +160,10 @@ export default function HomePage() {
                   <td className="num timing">
                     {grade.best_stop_lap === null
                       ? "stay out"
-                      : `lap ${grade.best_stop_lap} · ${grade.best_s.toFixed(1)}`}
+                      : `lap ${grade.best_stop_lap} · ${grade.best_s.toFixed(1)}` +
+                        (grade.best_window === null
+                          ? ""
+                          : ` (${grade.best_window[0]}–${grade.best_window[1]})`)}
                   </td>
                   <td className="num timing">{grade.recorded_s.toFixed(1)}</td>
                   <td
@@ -176,6 +180,7 @@ export default function HomePage() {
                     {grade.time_lost_s >= 0 ? "+" : ""}
                     {grade.time_lost_s.toFixed(1)}
                   </td>
+                  <td className="num timing">{grade.breakeven_pit_loss_s.toFixed(0)} s</td>
                   <td>
                     <span className={flag.className}>{flag.label}</span>{" "}
                     <span className="muted">(margin: {grade.decisiveness})</span>
@@ -197,10 +202,11 @@ export default function HomePage() {
           .filter(([, degradation]) => degradation > 0)
           .map(([compound, degradation]) => `${compound} ${degradation}s/lap`)
           .join(", ")}{" "}
-        (wear-curve slope); pit losses {settings.pit_losses.join("/")} s with the verdict at the
-        middle loss; {settings.forecaster} forecaster; old-tyre pace carried flat. The one-stop
-        remaining-time model ignores undercuts, track position and neutralizations — a grade is
-        conditional on it, not a verdict on the strategist.
+        (wear-curve slope); old-tyre pace degrades at the wear-curve slope at the decision tyre
+        age; traffic penalties come from recorded gap-to-ahead data with a clean-air window
+        after rivals pit. Break-even is the pit loss at which the best stop ties staying out.
+        The one-stop remaining-time model ignores undercuts, track position and
+        neutralizations — a grade is conditional on it, not a verdict on the strategist.
       </p>
     </div>
   );
