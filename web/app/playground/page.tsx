@@ -349,7 +349,9 @@ export default function PlaygroundPage() {
       <p className="lede">
         One-stop counterfactual replay from a single fixed-cutoff forecast. Change the
         assumptions and watch the decision move — the frozen 2025 cases keep the pre-registered
-        ADR 0005 defaults. Traffic, undercuts and neutralizations are outside this model.
+        ADR 0005 defaults, including a 0.0 s fresh-tyre gain that a 2026-12-15
+        difference-in-differences measurement puts at ~1.3 s. Traffic, undercuts and
+        neutralizations are outside this model.
       </p>
 
       <div className="controls">

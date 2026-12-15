@@ -9,7 +9,7 @@ from tyrecliff.strategy.simulator import FreshTyre, Replay, simulate
 logger = logging.getLogger(__name__)
 
 
-def replay_case(dataset: dict, case: dict) -> dict[float, Replay]:
+def replay_case(dataset: dict, case: dict, forecaster=linear_trend) -> dict[float, Replay]:
     if dataset["schema_version"] != 1:
         raise ValueError("Unsupported prepared schema")
     cutoff = case["cutoff_lap"]
@@ -31,7 +31,7 @@ def replay_case(dataset: dict, case: dict) -> dict[float, Replay]:
             "Scenario needs finite lap times from contiguous history through the cutoff"
         )
     horizon = dataset["settings"]["horizon"]
-    forecasts = tuple(linear_trend(history, lead) for lead in range(1, horizon + 1))
+    forecasts = tuple(forecaster(history, lead) for lead in range(1, horizon + 1))
     fresh = FreshTyre(**case["fresh_tyre"])
     losses = case["pit_loss_seconds"]
     if not losses or len(set(losses)) != len(losses):

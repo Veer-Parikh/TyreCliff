@@ -2,6 +2,8 @@
 
 **Status as of 2026-12-14.** The full pipeline has run on real data: 70 races collected from OpenF1 for 2023–2025 ([ADR 0006](../docs/decisions/0006-openf1-data-source.md)), 50,293 prepared windows, eight forecasters scored on 45,098 paired held-out test windows each, and three historical pit-strategy replays. [Collection audit](../docs/audits/2026-12-14-openf1-collection.md) · [Strategy audit](../docs/audits/2026-12-14-historical-strategy.md)
 
+**Corrected 2026-12-15** after an external review: the fresh-tyre gain, the cliff label and the model-target framing were re-derived from the raw collection. The corrected headlines are in the sections below; method and full numbers in the [correction audit](../docs/audits/2026-12-15-step1-corrections.md).
+
 ## Evaluation protocol
 
 The forecast is made at the end of an observed lap. The input consists of five consecutive eligible laps within the same stint. The targets are one to three laps ahead when those laps are observable in the same stint. The split uses 2023 for training, 2024 for validation and 2025 for testing, with each race intact. Pace offsets and feature scaling use training data only. All eight forecasters are scored on exactly the same eligible keys within each split and horizon. Race data comes from OpenF1; per-lap track status is derived from race-control messages. [Preparation protocol](../docs/decisions/0003-preparation-and-baselines.md) · [Comparison plan](../docs/plans/phases/phase-5-model-comparison.md)
@@ -31,6 +33,8 @@ Test split, weighted over compounds and horizons, 45,098 paired windows per mode
 | Temporal Transformer | 0.587 | 1.187 | 0.553 | 1.327 |
 
 Last value leads test MAE and RMSE; the PyTorch LSTM owns validation RMSE (1.119 s vs 1.491 s) but does not hold that edge on test (1.141 s vs 1.068 s). Linear trend is worst everywhere: extrapolating a five-lap slope amplifies noise, and its error grows with the horizon (test RMSE 3.11 → 4.93 → 6.79 s across horizons 1–3). The PyTorch models are the consistent runners-up (test MAE 0.48–0.55 s). By compound, INTERMEDIATE is hardest for every model (last-value MAE 0.783 s; linear trend RMSE 11.42 s). Errors grow monotonically with horizon for all models.
+
+**Framing check (2026-12-15).** The table above is absolute-pace framing: boosting and every sequence model fit against a pace offset fitted on 2023 laps and reused unchanged for 2024–25, while last value predicts absolute seconds. Re-framing boosting to predict the delta from the last observed lap removes the stale level and reverses the headline: delta boosting scores test MAE 0.436 s / RMSE 1.048 s and validation 0.508 s / 1.423 s, beating last value (0.441 / 1.068 and 0.529 / 1.491) on both splits. "Last value beats every model" was an artefact of the offset target, not a property of the learners; the sequence models have not been retrained under the delta framing yet (phase 7).
 
 ## Short versus long stints
 
@@ -75,20 +79,20 @@ Roughly 80–90% of the next-lap sensitivity sits on the most recent lap for eve
 
 ## Cliff detection
 
-Test split, 448 observed cliff windows, summed over compounds. Censored windows (3,442) are excluded from classification. A window is matched when the model's forecast prefix and the actual both show an onset; onset error is in laps.
+Test split, re-scored on persistent cliffs. The original label counted any two-lap 1.0 s slowdown above the history median as a cliff; the 2026-12-15 recovery audit found 219 of the 448 test windows return to within 0.5 s of the pre-cliff median on the same stint within five laps — worn tyres rarely recover, so those windows are traffic, mistakes or caution artefacts. Demoting recovered windows to negatives leaves 229 persistent events, 85 of them with no other-driver slowdown in the window. Censored windows (3,442) remain excluded. Matched means the model's forecast prefix and the actual both show an onset; onset error is in laps, weighted by matches.
 
 | Forecaster | Matched | Missed | False alarms | Onset MAE (laps) |
 | --- | ---: | ---: | ---: | ---: |
-| Last value | 93 | 355 | 395 | **0.108** |
-| Linear trend | 126 | 322 | 825 | 0.238 |
-| Gradient boosting | 69 | 379 | 1,247 | 0.275 |
-| Scratch RNN | 78 | 370 | 1,314 | 0.321 |
-| Scratch LSTM | 97 | 351 | 1,924 | 0.320 |
-| PyTorch GRU | 45 | 403 | **176** | 0.133 |
-| PyTorch LSTM | 44 | 404 | 184 | 0.136 |
-| Temporal Transformer | 31 | 417 | 374 | 0.194 |
+| Last value | 65 | 164 | 423 | 0.062 |
+| Linear trend | 73 | 156 | 878 | 0.192 |
+| Gradient boosting | 37 | 192 | 1,279 | 0.189 |
+| Scratch RNN | 45 | 184 | 1,347 | 0.311 |
+| Scratch LSTM | 60 | 169 | 1,961 | 0.267 |
+| PyTorch GRU | 26 | 203 | **195** | **0.038** |
+| PyTorch LSTM | 26 | 203 | 202 | 0.077 |
+| Temporal Transformer | 21 | 208 | 384 | 0.143 |
 
-Two detector regimes emerge. The PyTorch models are conservative: few false alarms (176–184 against 448 events) but the lowest match counts and onset errors around 0.13 laps when they do fire. The trend-extrapolating models (linear trend, boosting, scratch networks) fire constantly — scratch LSTM raises 1,924 false alarms — because predicted continued degradation crosses the 1.0 s threshold on stable stints. Last value sits in between with the best onset accuracy (0.108 laps). Miss rates are high everywhere (79–93%): detecting a 1.0 s slowdown three laps ahead is genuinely hard, and the threshold and model choice trade misses against false alarms rather than eliminating them.
+On persistent cliffs every model misses more than it matches (miss rates 72–91%). The two regimes survive the correction: the PyTorch models stay conservative — 195–202 false alarms against 229 events and onset error 0.04–0.08 laps when they fire — while trend extrapolators fire constantly (878–1,961 false alarms) because projected continued degradation crosses the threshold on stable stints. The originally published table, which counted recoverable traffic events as detections, is superseded; see the [correction audit](../docs/audits/2026-12-15-step1-corrections.md).
 
 ## Historical strategy replays
 
@@ -111,7 +115,17 @@ Assumptions: the fresh first lap anchors at the driver's last eligible pre-cutof
 Under the frozen assumptions, staying out wins every case at every pit loss. Two findings qualify that result:
 
 - **The forecaster matters more than the pit loss.** Re-running the same cases with a last-value forecaster keeps the stay-out recommendation but shrinks the margins to +23–33 s; the Emilia replay collapses from +163 s to +27 s. The linear adapter extrapolates a steep negative trend on that window (a 110 s caution-era lap passed the sanity band's neighbours) and projects implausibly fast laps for 25+ laps — the same failure the accuracy comparison measured.
-- **The recorded stops need a stronger fresh-tyre assumption to be optimal.** At a 23 s pit loss, any stop beats staying out only when the fresh first lap is about 1.0–1.4 s faster than the frozen anchor (79.63 / 78.65 / 73.73 s). The training data could not substantiate a fresh-step that large, so within this model the recorded decisions are not explained by pit-versus-stay timing alone.
+- **The recorded stops need a stronger fresh-tyre assumption to be optimal.** At a 23 s pit loss, any stop beats staying out only when the fresh first lap is about 1.0–1.4 s faster than the frozen anchor (79.63 / 78.65 / 73.73 s). The within-stint training drift could not isolate that step, but the difference-in-differences measurement below puts it squarely inside the band.
+
+**Corrected gain (2026-12-15).** The frozen anchor assumed a 0.000 s fresh-step advantage. A difference-in-differences measurement at every real stopover in the 70-race collection — caution windows excluded, non-stopping rivals as control — puts the fresh-tyre gain at a median 1.29 / 1.42 / 1.30 s in 2023 / 2024 / 2025 (n = 361 / 430 / 362), inside the break-even band computed above. Replaying the cases with the season median gain:
+
+| Case | Frozen (0.0 s) | Corrected, linear | Corrected, last value |
+| --- | --- | --- | --- |
+| Spanish GP | stay out | **pit lap 37** at 20 / 23 / 26 s | **pit lap 37** at all losses |
+| Emilia Romagna GP | stay out | stay out | pit lap 36 only at 20 s loss |
+| Canadian GP | stay out | stay out | **pit lap 41** at all losses |
+
+Two of three cases flip to pitting, as the reviewer's re-analysis found. Every recommended stop is the earliest feasible lap: measured worn-tyre pace is ≈flat (fuel burn-off cancels tyre wear), so once the gain is positive, swapping laps earlier always wins until fresh-tyre degradation dominates. The replay's stop-lap ranking therefore means "earliest stop wins under flat old-tyre pace", not a genuine window; an interior optimum needs the wear curve of phase 7.
 
 The replay omits undercuts, degradation acceleration beyond the horizon, traffic and neutralizations, and two of the three drivers retired before the scheduled distance (the counterfactual still runs to it). Strategy conclusions are conditional on the scenario assumptions, not measurements. [Replay assumptions](../docs/decisions/0005-pit-strategy-replay.md) · [Notebook](../notebooks/pit-strategy.ipynb) (historical mode, executed output saved)
 
@@ -140,6 +154,8 @@ The strategy notebook also ships three synthetic scenarios exercising the decisi
 .\.venv\Scripts\python.exe -m tyrecliff baseline
 .\.venv\Scripts\python.exe -m tyrecliff recurrent
 .\.venv\Scripts\python.exe -m tyrecliff compare --ablations
+.\.venv\Scripts\python.exe -m tyrecliff baseline --output artifacts/baselines-delta.json --target-mode delta
+.\.venv\Scripts\python.exe audit_corrections.py
 .\.venv\Scripts\python.exe -m tyrecliff plot-comparison
 .\.venv\Scripts\python.exe -m pytest -q
 ```
@@ -148,4 +164,4 @@ The strategy notebook also ships three synthetic scenarios exercising the decisi
 
 ## Limitations
 
-The cliff label detects a persistent slowdown relative to recent pace and can also reflect traffic, weather or other race effects. The fuel feature is a lap-number proxy, and the ablation measured it as unhelpful at the tested width. Track status is derived from OpenF1 race-control messages, whose feed has documented gaps (the Spa 2024 red flag and an Imola 2025 safety-car lap passed as green); the case-selection sanity band mitigates this for replays but not for scoring. OpenF1 also publishes occasional records without timestamps (retained and excluded) and phantom one-lap stints (dropped). Ablations are single-seed with fixed epochs and no early stopping. The strategy model uses a fixed-cutoff linear forecast and holds its last predicted pace beyond the forecast horizon; fresh-tyre pace and pit loss are scenario assumptions. The replay omits traffic, competing strategies, neutralizations, compound rules and multiple future stops. Modeled differences require stronger assumptions than a paired forecast error comparison. [Covariate decision](../docs/decisions/0004-sequence-covariates.md) · [Strategy decision](../docs/decisions/0005-pit-strategy-replay.md) · [Source decision](../docs/decisions/0006-openf1-data-source.md)
+The cliff label detects a two-lap slowdown relative to recent pace; the 2026-12-15 recovery audit showed 49% of test-split events recover on the same tyres within five laps, so detection tables are re-scored on persistent events only. The fuel feature is a lap-number proxy, and the ablation measured it as unhelpful at the tested width. Track status is derived from OpenF1 race-control messages, whose feed has documented gaps (the Spa 2024 red flag and an Imola 2025 safety-car lap passed as green); the case-selection sanity band mitigates this for replays but not for scoring. OpenF1 also publishes occasional records without timestamps (retained and excluded) and phantom one-lap stints (dropped). Ablations are single-seed with fixed epochs and no early stopping. The strategy model uses a fixed-cutoff linear forecast and holds its last predicted pace beyond the forecast horizon; the frozen fresh-tyre advantage was superseded by a measured ~1.3 s difference-in-differences gain, which flips two of the three cases. The replay omits traffic, competing strategies, neutralizations, compound rules and multiple future stops. Modeled differences require stronger assumptions than a paired forecast error comparison. [Covariate decision](../docs/decisions/0004-sequence-covariates.md) · [Strategy decision](../docs/decisions/0005-pit-strategy-replay.md) · [Source decision](../docs/decisions/0006-openf1-data-source.md)

@@ -348,7 +348,9 @@ export default function ResultsPage() {
           <p className="small muted" style={{ marginTop: 8 }}>
             Censored windows are excluded from classification. Two regimes: conservative
             detectors (few false alarms, low recall) versus trend extrapolators that fire on
-            stable stints.
+            stable stints. Counts use the original cliff label; 49% of test events recover on
+            the same tyres within five laps — persistent-only re-scoring shrinks every match
+            count (correction audit, 2026-12-15).
           </p>
         </>
       )}

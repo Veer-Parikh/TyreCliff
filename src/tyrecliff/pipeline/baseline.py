@@ -47,7 +47,13 @@ def validate_windows(dataset: dict) -> None:
             raise ValueError(f"Target exceeds forecast horizon: {identity}")
 
 
-def evaluate(dataset_path: Path, output_path: Path) -> dict:
+def _delta_history(window: dict) -> list[float]:
+    """Lap times relative to the last observed lap: the delta framing target."""
+    last = window["history_seconds"][-1]
+    return [seconds - last for seconds in window["history_seconds"]]
+
+
+def evaluate(dataset_path: Path, output_path: Path, target_mode: str = "pace_offset") -> dict:
     dataset = json.loads(dataset_path.read_text(encoding="utf-8"))
     if dataset["schema_version"] != 1:
         raise ValueError("Unsupported prepared schema")
@@ -62,19 +68,28 @@ def evaluate(dataset_path: Path, output_path: Path) -> dict:
         scoring = [w for w in eligible if w["split"] in {"validation", "test"}]
         if not training or {w["split"] for w in scoring} != {"validation", "test"}:
             raise ValueError(f"Horizon {horizon} needs labelled windows in all three partitions")
+        delta = target_mode == "delta"
+        history_of = _delta_history if delta else (lambda window: window["history_residuals"])
+        offset_of = (
+            (lambda window: window["history_seconds"][-1])
+            if delta
+            else (lambda window: window["pace_offset"])
+        )
         model = make_boosting_model()
         model.fit(
-            [lag_features(w, compounds) for w in training],
-            [w["target_seconds"][horizon - 1] - w["pace_offset"] for w in training],
+            [lag_features({**w, "history_residuals": history_of(w)}, compounds) for w in training],
+            [w["target_seconds"][horizon - 1] - offset_of(w) for w in training],
         )
-        boosted = model.predict([lag_features(w, compounds) for w in scoring])
+        boosted = model.predict(
+            [lag_features({**w, "history_residuals": history_of(w)}, compounds) for w in scoring]
+        )
         for window, residual in zip(scoring, boosted, strict=True):
             history = window["history_seconds"]
             actual = window["target_seconds"][horizon - 1]
             forecasts = (
                 last_value(history, horizon),
                 linear_trend(history, horizon),
-                float(residual) + window["pace_offset"],
+                float(residual) + offset_of(window),
             )
             for name, forecast in zip(MODELS, forecasts, strict=True):
                 predictions.append(
@@ -113,6 +128,7 @@ def evaluate(dataset_path: Path, output_path: Path) -> dict:
         "split_id": dataset["split_id"],
         "scikit_learn_version": version("scikit-learn"),
         "boost_settings": BOOST_SETTINGS,
+        "target_mode": target_mode,
         "metrics": metrics,
         "predictions": predictions,
     }

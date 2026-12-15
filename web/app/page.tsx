@@ -286,11 +286,13 @@ export default function StoryPage() {
         <h2>The forecast — and the upset</h2>
         <p>
           Eight forecasters, {accuracy[0]?.windows.toLocaleString()} held-out test windows each.
-          The winner is the simplest: <strong>last value</strong> — &ldquo;the next lap looks like
-          this lap&rdquo; — beats every learner on MAE. Lap times are mean-reverting, and the
-          gradients below show why: 80–90% of the next-lap sensitivity sits on the most recent
-          lap. The sequence models spend capacity re-learning what one number already provides.
-          Linear trend is worst by a mile: extrapolating a five-lap slope amplifies noise.
+          On absolute-pace framing the winner is the simplest: <strong>last value</strong> beats
+          every learner on MAE, and lap times are mean-reverting — 80–90% of the next-lap
+          sensitivity sits on the most recent lap. But the ranking is a framing artefact: the
+          learners fit against a 2023-fitted pace offset while last value predicts absolute
+          seconds. Re-framed to predict the delta from the last lap, boosted lag features win on
+          both splits (test MAE 0.436 s vs 0.441 s). The recency dominance is real; &ldquo;simplest
+          wins&rdquo; was not.
         </p>
         <div className="grid-2">
           <div className="panel">
@@ -303,6 +305,7 @@ export default function StoryPage() {
         <div className="callout">
           The PyTorch LSTM owns validation RMSE (1.12 s) — and does not hold the edge on test
           (1.14 s vs last value&apos;s 1.07 s). Held-out seasons exist to catch exactly this.
+          Sequence models have not been retrained under the delta framing yet.
         </div>
       </div>
 
@@ -310,11 +313,12 @@ export default function StoryPage() {
         <div className="kicker">04</div>
         <h2>The cliff — two detector regimes</h2>
         <p>
-          A cliff is a persistent 1-second slowdown relative to recent pace. Classification splits
-          the field in two: the PyTorch models are conservative — few false alarms, accurate
-          onsets, low recall — while trend extrapolators fire constantly, because projected
-          continued degradation crosses the threshold on stable stints. Nobody escapes high miss
-          rates: detecting a cliff three laps ahead is genuinely hard.
+          A cliff is a persistent 1-second slowdown relative to recent pace. The table below uses
+          the original label: 448 test events. A 2026-12-15 recovery audit showed 219 of them
+          return to pace within five laps on the same tyres — traffic and mistakes, not tyre
+          cliffs — leaving 229 persistent events, on which every match count shrinks (PyTorch GRU
+          45 → 26) and miss rates reach 72–91%. The two detector regimes survive the correction:
+          PyTorch models conservative, trend extrapolators firing constantly on stable stints.
         </p>
         <div className="panel" style={{ overflowX: "auto" }}>
           <table>
@@ -344,6 +348,10 @@ export default function StoryPage() {
             </tbody>
           </table>
         </div>
+        <p className="small muted" style={{ marginTop: 8 }}>
+          Original-label counts (recovered events counted as detections). Persistent-only
+          re-scoring: matched 21–73, missed 156–208, false alarms 195–1,961.
+        </p>
       </div>
 
       <div className="section">
@@ -355,11 +363,15 @@ export default function StoryPage() {
               Three held-out 2025 cases were frozen before any replay: structural selection
               rules, fresh-tyre pace derived from 2023 training data, and a pit-loss grid
               bracketing the 23-second median of 220 measured 2024 pit-lane durations. Under the
-              pre-registered linear forecaster, <strong>staying out wins every case at every
-              loss</strong> — and break-even needs roughly 1.0–1.4 s of fresh-tyre advantage the
-              training data could not substantiate. Swap in a last-value forecaster and the
-              verdict survives but the Imola margin collapses from +163 s to +27 s: the forecaster
-              matters more than the pit loss.
+              frozen assumptions, <strong>staying out wins every case at every loss</strong>, and
+              break-even needs roughly 1.0–1.4 s of fresh-tyre advantage. A 2026-12-15
+              difference-in-differences measurement puts that gain at a median ~1.3 s — inside
+              the band. With it, Spain flips to pitting at every loss (lap 37) and Canada flips
+              under a last-value forecaster (lap 41) while Imola stays out; every recommended
+              stop is the earliest feasible lap, because worn-tyre pace measures ≈flat. A real
+              stop window needs a wear curve (phase 7). Swap in a last-value forecaster under the
+              frozen assumptions and the verdict survives but the Imola margin collapses from
+              +163 s to +27 s: the forecaster matters more than the pit loss.
             </p>
             <div className="panel">
               <p className="small muted" style={{ marginBottom: 8 }}>

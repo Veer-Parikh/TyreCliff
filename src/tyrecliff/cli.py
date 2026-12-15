@@ -28,6 +28,12 @@ def main() -> int:
     baseline = commands.add_parser("baseline", help="Score the three forecast baselines")
     baseline.add_argument("--dataset", type=Path, default=Path("data/processed/dataset.json"))
     baseline.add_argument("--output", type=Path, default=Path("artifacts/baselines.json"))
+    baseline.add_argument(
+        "--target-mode",
+        choices=("pace_offset", "delta"),
+        default="pace_offset",
+        help="Boosted target: residual against the fitted offset, or delta from the last lap",
+    )
     recurrent = commands.add_parser("recurrent", help="Train and score scratch RNN and LSTM")
     recurrent.add_argument("--dataset", type=Path, default=Path("data/processed/dataset.json"))
     recurrent.add_argument("--output", type=Path, default=Path("artifacts/recurrent.json"))
@@ -76,7 +82,7 @@ def main() -> int:
             elif args.command == "baseline":
                 from tyrecliff.pipeline.baseline import evaluate
 
-                evaluate(args.dataset, args.output)
+                evaluate(args.dataset, args.output, args.target_mode)
             elif args.command == "recurrent":
                 from tyrecliff.pipeline.recurrent import train
 
