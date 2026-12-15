@@ -17,6 +17,14 @@ Done when: the model beats last value over 5–15 lap horizons (the review's bar
 models are retrained under the delta framing from `baseline --target-mode delta`, and calibration
 is checked. Benchmark: arXiv 2512.00640v1 does tyre-wear curves on public data.
 
+Status 2026-12-15: first iteration built and measured — pooled additive decomposition with
+bootstrap intervals, trained on 2023–24, weights persisted ([audit](../../audits/2026-12-15-step2-wear-model.md),
+[ADR 0009](../../decisions/0009-wear-decomposition.md)). It ties last value at 5–15 laps
+(test MAE 0.951 vs 0.946, RMSE worse at every horizon): the bar is **not met**. Open work:
+within-stint position control or second-stint-only identification for the wear curve,
+per-window slope shrinkage, traffic covariates, calibrated cliff probability, multi-seed
+runs and delta-framed sequence retraining.
+
 ## 3 · Strategy with gaps, traffic and undercuts
 
 OpenF1 publishes gap-to-car-ahead; collect it. The simulator gains traffic awareness (dirty air

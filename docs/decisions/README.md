@@ -8,6 +8,7 @@
 - [ADR 0006 · OpenF1 data source](0006-openf1-data-source.md)
 - [ADR 0007 · Streamlit frontend over artifacts](0007-streamlit-frontend.md)
 - [ADR 0008 · Static Next.js frontend](0008-static-nextjs-frontend.md)
+- [ADR 0009 · Wear decomposition with bootstrap uncertainty](0009-wear-decomposition.md)
 - [Open decisions](open-decisions.md)
 
 For each ADR record its date, status, context, selected approach and consequences. If superseded, link the replacement from both records.

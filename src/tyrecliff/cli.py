@@ -34,6 +34,12 @@ def main() -> int:
         default="pace_offset",
         help="Boosted target: residual against the fitted offset, or delta from the last lap",
     )
+    wear = commands.add_parser("wear", help="Fit wear curves and score long horizons")
+    wear.add_argument("--dataset", type=Path, default=Path("data/processed/dataset.json"))
+    wear.add_argument("--output", type=Path, default=Path("artifacts/wear.json"))
+    wear.add_argument("--horizons", type=int, default=15)
+    wear.add_argument("--bootstraps", type=int, default=40)
+    wear.add_argument("--seed", type=int, default=42)
     recurrent = commands.add_parser("recurrent", help="Train and score scratch RNN and LSTM")
     recurrent.add_argument("--dataset", type=Path, default=Path("data/processed/dataset.json"))
     recurrent.add_argument("--output", type=Path, default=Path("artifacts/recurrent.json"))
@@ -71,8 +77,8 @@ def main() -> int:
         "baseline",
         "recurrent",
         "compare",
+        "wear",
         "plot-comparison",
-        "frontend-export",
     }:
         try:
             if args.command == "prepare":
@@ -83,6 +89,12 @@ def main() -> int:
                 from tyrecliff.pipeline.baseline import evaluate
 
                 evaluate(args.dataset, args.output, args.target_mode)
+            elif args.command == "wear":
+                from tyrecliff.pipeline.wear import evaluate as wear_evaluate
+
+                wear_evaluate(
+                    args.dataset, args.output, args.horizons, args.bootstraps, args.seed
+                )
             elif args.command == "recurrent":
                 from tyrecliff.pipeline.recurrent import train
 
@@ -113,7 +125,7 @@ def main() -> int:
             if error.name == "torch" and args.command == "compare":
                 logger.error("PyTorch is required. Install the project with the parity extra.")
                 return 1
-            if error.name == "numpy" and args.command == "recurrent":
+            if error.name == "numpy" and args.command in ("recurrent", "wear"):
                 logger.error("NumPy is required. Install the project with the recurrent extra.")
                 return 1
             if error.name != "sklearn":
