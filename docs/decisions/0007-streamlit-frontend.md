@@ -1,7 +1,7 @@
 # ADR 0007 · Streamlit frontend over artifacts
 
 - Date: 2026-12-15
-- Status: Accepted.
+- Status: Accepted. The presentation layer was superseded by [ADR 0008](0008-static-nextjs-frontend.md); the app remains in the repository pending removal confirmation.
 
 The project needed a presentation layer that shows the completed evaluation, lets a visitor explore real races and try the models, without duplicating pipeline logic or requiring model checkpoints the training pipelines never persist.
 

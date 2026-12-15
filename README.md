@@ -24,9 +24,9 @@ The [pit-strategy notebook](notebooks/pit-strategy.ipynb) replays three held-out
 
 The [results report](reports/final-results.md) and [blog draft](reports/blog-draft.md) document the real evaluation — last-value wins test accuracy, cliff detection splits into conservative and false-alarm-prone regimes, and strategy conclusions stay assumption-conditional. The [project summary](reports/project-summary.md) is the phase-by-phase completion record.
 
-To browse it all interactively:
+To browse it all interactively — a static Next.js app over the export bundle ([ADR 0008](docs/decisions/0008-static-nextjs-frontend.md)):
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -e ".[frontend]"
-.\.venv\Scripts\python.exe -m streamlit run src/tyrecliff/frontend/app.py
+.\.venv\Scripts\python.exe -m tyrecliff frontend-export   # regenerate web/public/data
+cd web; npm install; npm run dev                          # http://localhost:3000
 ```

@@ -17,3 +17,5 @@ artifacts/**
 !artifacts/README.md
 reports/figures/
 logs/
+web/node_modules/
+web/.next/

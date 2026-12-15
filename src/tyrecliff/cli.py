@@ -44,13 +44,30 @@ def main() -> int:
     plots = commands.add_parser("plot-comparison", help="Render plots from saved Phase 5 results")
     plots.add_argument("--comparison", type=Path, default=Path("artifacts/comparison.json"))
     plots.add_argument("--output-dir", type=Path, default=Path("artifacts/comparison-plots"))
+    export = commands.add_parser("frontend-export", help="Write frontend data sidecars")
+    export.add_argument("--dataset", type=Path, default=Path("data/processed/dataset.json"))
+    export.add_argument(
+        "--comparison", type=Path, default=Path("artifacts/comparison.json")
+    )
+    export.add_argument(
+        "--cases", type=Path, default=Path("artifacts/pit-strategy-cases.json")
+    )
+    export.add_argument("--races-dir", type=Path, default=Path("data/raw"))
+    export.add_argument("--output", type=Path, default=Path("web/public/data"))
     args = parser.parse_args()
 
     configure_logging(args.log_level)
     if args.command == "smoke":
         logger.info("scaffold_ready")
         return 0
-    if args.command in {"prepare", "baseline", "recurrent", "compare", "plot-comparison"}:
+    if args.command in {
+        "prepare",
+        "baseline",
+        "recurrent",
+        "compare",
+        "plot-comparison",
+        "frontend-export",
+    }:
         try:
             if args.command == "prepare":
                 from tyrecliff.pipeline.preparation import prepare
@@ -75,6 +92,10 @@ def main() -> int:
                     args.epochs,
                     ablations=args.ablations,
                 )
+            elif args.command == "frontend-export":
+                from tyrecliff.pipeline.export import export
+
+                export(args.dataset, args.comparison, args.cases, args.races_dir, args.output)
             else:
                 from tyrecliff.pipeline.comparison_plots import render
 
