@@ -24,9 +24,7 @@ curves were confounded; the same-day identification rebuild — two-way fixed ef
 penalties, dirty-air nuisance columns from collected gap data, fuel slope from cell effects —
 produces monotone, interpretable curves and the same tie (test MAE 0.952 vs 0.946, 7 of 11
 horizons on MAE, 0 of 11 on RMSE). The bar is **not met** and
-was not tuned until met. Open work: tail-aware intervals (coverage 73.9% of a nominal 80% band),
-INTERMEDIATE identification under mixed conditions, multi-seed runs, delta-framed sequence
-retraining.
+was not tuned until met. Open work: INTERMEDIATE identification under mixed conditions.
 
 Step 2 addendum 2026-12-16: calibrated cliff probability closed as a measured negative —
 logistic fit with isotonic calibration on validation, AUC 0.570 on the 2025 test and 0.465 on
@@ -34,6 +32,15 @@ the untouched 2026, calibrated Brier equal to (2025) and worse than (2026) the b
 predictor, reliability collapsed onto the base rate. Protocol and numbers:
 [ADR 0012](../../decisions/0012-calibrated-cliff-probability.md) and the
 [audit](../../audits/2026-12-16-cliff-probability.md).
+
+Step 2 addendum 2026-12-16 (second pass): delta-framed sequence retraining and multi-seed
+headlines closed — under delta framing all sequence models beat last value with paired CIs
+excluding zero on both splits ([ADR 0013](../../decisions/0013-delta-framing-and-seed-ensembles.md)).
+Conformal wear intervals, multi-seed bagging and detection calibration closed in the same pass:
+coverage 81.2% / 95.3% on the frozen test split against 73.9% / 86.1% for the bootstrap band,
+seed spread ≤ 0.0024 s, and detection plateaued at F1 ≤ 0.19 under every detector tried
+([ADR 0014](../../decisions/0014-conformal-wear-intervals-and-detection-calibration.md),
+[audit](../../audits/2026-12-16-conformal-and-detection.md)).
 
 ## 3 · Strategy with gaps, traffic and undercuts
 

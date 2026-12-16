@@ -41,7 +41,7 @@ def test_wear_fit_scores_long_horizons(tmp_path: Path) -> None:
     assert result["weights"]["compounds"] == ["SOFT"]
     assert result["weights"]["recency"] in (0.0, 0.25, 0.5, 0.75, 1.0)
     models = {row["model"] for row in result["metrics"]}
-    assert {"wear", "last_value", "linear_trend"} <= models
+    assert {"wear", "wear_bagged", "last_value", "linear_trend"} <= models
     splits = {row["split"] for row in result["metrics"]}
     assert "test" in splits and "validation" in splits
     assert all(
@@ -49,6 +49,8 @@ def test_wear_fit_scores_long_horizons(tmp_path: Path) -> None:
         for row in result["metrics"]
     )
     assert result["coverage"]["test"]["n"] > 0
+    assert result["conformal"]["coverage"]["test"]["n"] > 0
+    assert result["seed_spread"]["1"]["mae_mean"] is not None
     stored = json.loads(output.read_text(encoding="utf-8"))
     assert stored["dataset_id"] == dataset_id_of(dataset_path)
 

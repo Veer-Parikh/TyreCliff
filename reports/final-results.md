@@ -132,6 +132,30 @@ ordering merely reproduces the false-alarm ordering rather than any detection qu
 probabilistic companion in the next section reports Brier, log loss and AUC instead, because at
 a 0.5 decision threshold no window ever fires and its precision and recall degenerate.
 
+### Detection under one label set (2026-12-16)
+
+The table above scores onset on the three-lap forecast prefix against the audit's persistent
+labels. A cleaner comparison holds one label set fixed — persistent onset within five laps,
+261 test positives frozen and 388 on the exam — and varies the detector. Each forecaster's
+onset threshold is chosen on validation by F1; the conformal detector flags two consecutive
+laps beyond the wear model's q95 band; the risk detector thresholds the gradient-boosted risk
+model of the next section.
+
+| Detector | Frozen test F1 | Exam test F1 |
+| --- | ---: | ---: |
+| Fixed 1.0 s threshold, best forecaster | 0.120 | 0.153 |
+| Validation-calibrated threshold, best forecaster | **0.140** | **0.191** |
+| Conformal wear-band exceedance (q95, two laps) | 0.032 | 0.044 |
+| Thresholded GBM cliff risk | 0.093 | 0.130 |
+
+Calibration buys real recall at a real cost in false alarms: on the frozen split torch_gru
+moves from 6 matches at the fixed threshold to 46 at its validation-chosen 0.75 s, and
+temporal_transformer from 2 to 44; seven of eight forecasters improve. But every formulation
+plateaus at F1 0.03–0.19: with a 2.2–4.4% base rate and a three-lap forecast horizon,
+thresholded detection of persistent cliffs is not a solved problem in this collection. The
+conformal-band detector fails outright — the q95 band widens with horizon until a genuine cliff
+no longer crosses it — and is rejected, not tuned. Protocol: [ADR 0014](../docs/decisions/0014-conformal-wear-intervals-and-detection-calibration.md).
+
 ## Calibrated cliff probability
 
 Phase 7 step 2 closes cliff risk as a calibrated probability rather than a threshold label: for
@@ -142,22 +166,46 @@ remaining, track temperature, lap number, compound) trains on the train split an
 calibrated on validation; test stays untouched. Protocol: [ADR 0012](../docs/decisions/0012-calibrated-cliff-probability.md),
 measurements: [audit](../docs/audits/2026-12-16-cliff-probability.md).
 
-| Split | n | Positives | Base rate | AUC raw → cal | Brier raw → cal | Base-rate Brier |
-| --- | ---: | ---: | ---: | --- | --- | ---: |
-| 2025 test | 11,802 | 261 | 2.21% | 0.563 → 0.570 | 0.0223 → 0.0216 | 0.0216 |
-| 2026 test | 8,744 | 388 | 4.44% | 0.442 → 0.465 | 0.0447 → 0.0435 | 0.0424 |
+| Split | n | Positives | Base rate | AUC logistic → GBM | Brier (GBM cal) | Base-rate Brier | F1 at validation threshold |
+| --- | ---: | ---: | ---: | --- | --- | ---: | ---: |
+| 2025 test | 11,802 | 261 | 2.21% | 0.570 → **0.685** | 0.0214 | 0.0216 | 0.093 |
+| 2026 test | 8,744 | 388 | 4.44% | 0.465 → **0.650** | 0.0423 | 0.0424 | 0.133 |
 
-Calibration works mechanically — isotonic lowers log loss on both test splits (0.112 → 0.108 and
-0.211 → 0.206) — but carries almost no signal: weak discrimination on 2025, below chance on the
-untouched 2026, and on 2026 a calibrated Brier worse than simply predicting the base rate. The
-reliability diagrams collapse onto the base rate: no window is ever assigned probability ≥ 0.5,
-and the exam's only bin above 10% contains zero observed positives. Under the frozen protocol,
-window-level cliff risk is not learnable from pace-history features; the calibrated answer is
-the base rate, and that is published as-is.
+The logistic of [ADR 0012](../docs/decisions/0012-calibrated-cliff-probability.md) ranked cliffs
+near chance (0.570 / 0.465). The shallow capped gradient-boosted replacement, with three added
+features (history spread, recent-vs-older delta, race phase), ranks them usefully on both splits,
+and its validation-chosen threshold fires at recall 0.19–0.28 with precision 0.06–0.08.
+Absolute probabilities stay close to the base rate — Brier is within 0.0002 of the base-rate
+Brier — so the gain is ranking and triage, not calibrated magnitude: a "30% within five laps"
+statement still does not exist in this collection, but a usable ordering of cliffs does.
+Reliability diagrams and thresholds: [audit](../docs/audits/2026-12-16-cliff-probability.md).
 
 <img src="assets/cliff-reliability-2025.png" alt="Reliability diagram, 2025 test split" width="420">
 
 <img src="assets/cliff-reliability-2026.png" alt="Reliability diagram, 2026 exam split" width="420">
+
+
+## Wear intervals and seeds
+
+The wear model's intervals were under-covering: the bootstrap Z-band held 73.9% / 86.1% of test
+predictions against a nominal 80 / 95. Split-conformal quantiles of the bagged prediction's
+validation residuals — per horizon, seeds 42–44, 20 bootstrap replicates each — replace the
+band:
+
+| Split | Band 80 / 95 | Conformal 80 / 95 | Nominal |
+| --- | --- | --- | --- |
+| 2025 test | 0.739 / 0.861 | **0.812 / 0.953** | 0.80 / 0.95 |
+| 2026 test | 0.693 / 0.821 | 0.736 / 0.916 | 0.80 / 0.95 |
+
+On the frozen split conformal restores nominal coverage, mildly conservative at 80%. On the
+untouched 2026 split it improves on the band by 4–10 points but still under-covers: 2025
+validation residuals do not fully exchange with 2026 test residuals across a regulation change.
+Multi-seed bagging confirms the point estimate is stable rather than improving it: per-seed MAE
+spread is ≤ 0.0024 s frozen and ≤ 0.0009 s on exam, and bagging moves h5–15 pooled MAE by
+0.0001 s frozen and 0.0010 s on exam. Accuracy itself is unchanged territory: h5–15 pooled MAE
+wear 0.918 vs last value 0.907 frozen (a loss), 1.117 vs 1.121 on exam (a narrow win). The
+wear model's contribution is calibrated uncertainty and long-horizon shape, not a better point
+forecast. Protocol: [ADR 0014](../docs/decisions/0014-conformal-wear-intervals-and-detection-calibration.md).
 
 ## Historical strategy replays
 
@@ -252,9 +300,11 @@ Last value wins every horizon on the untouched season; torch_gru sits 29.6% abov
 2025) and every learned model loses. Cliff detection repeats 2025: of 1,073 persistent events no
 model matches more than it misses (best: 320 matches from linear_trend at 1,841 false alarms).
 The wear decomposition, which tied last value at h5–15 on 2025, wins narrowly on 2026 (MAE
-1.147 vs 1.149; RMSE 3.585 vs 3.662) while interval coverage falls to 69.3% / 82.1% in the
-80/95% bands. The exam is published as measured: a loss for the sequence models, a narrow win
-for the wear band, detection still unsolved.
+1.147 vs 1.149; RMSE 3.585 vs 3.662; 1.117 vs 1.121 under bagging); its bootstrap band coverage
+falls to 69.3% / 82.1% and conformal intervals recover to 73.6% / 91.6% but still under-cover
+across the regulation change. The exam is published as measured: a loss for the sequence models
+under the frozen protocol, a narrow win for the wear band, detection still unsolved under every
+detector tried.
 
 **Delta protocol rerun (2026-12-16).** Rerunning the same frozen 2026 split under ADR 0013
 (delta framing, validation-selected epochs, three-seed ensemble) reverses the loss: the

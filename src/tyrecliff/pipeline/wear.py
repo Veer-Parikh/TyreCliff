@@ -21,6 +21,7 @@ from pathlib import Path
 import numpy as np
 
 from tyrecliff.core.artifacts import atomic_write, json_text
+from tyrecliff.models import cliff
 from tyrecliff.models.baselines import last_value, linear_trend
 from tyrecliff.models.wear import (
     RHO_GRID,
@@ -145,20 +146,56 @@ def _fuel_slope(laps, races) -> float:
     return sum(x * y for x, y in zip(xs, ys)) / denominator if denominator else 0.0
 
 
+def _replicate_blocks(model, coefficients):
+    """One bootstrap fit as prediction-ready coefficient blocks."""
+    curve_width = 1 + len(model.knot_ages)
+    block = 1 + curve_width
+    warmup_offset = len(model.compounds) * block
+    return {
+        "wear": {
+            name: coefficients[i * block + 1 : (i + 1) * block]
+            for i, name in enumerate(model.compounds)
+        },
+        "intercepts": {
+            name: float(coefficients[i * block]) for i, name in enumerate(model.compounds)
+        },
+        "warmup": tuple(
+            float(value) for value in coefficients[warmup_offset : warmup_offset + len(WARMUP_AGES)]
+        ),
+        "traffic": tuple(
+            float(value)
+            for value in coefficients[
+                warmup_offset + len(WARMUP_AGES) : warmup_offset
+                + len(WARMUP_AGES)
+                + len(TRAFFIC_COLUMNS)
+            ]
+        ),
+    }
+
+
+def _warmup_columns(warmups, ages):
+    """Warm-up penalty matrix over replicate rows and lap ages."""
+    columns = np.zeros((len(warmups), len(ages)))
+    for index, age in enumerate(ages):
+        if age in WARMUP_AGES:
+            columns[:, index] = np.array(warmups)[:, WARMUP_AGES.index(age)]
+    return columns
+
+
 def evaluate(
     dataset_path: Path,
     output_path: Path,
     horizons: int = HORIZONS,
     bootstraps: int = 40,
-    seed: int = 42,
+    seeds: tuple[int, ...] = (42, 43, 44),
     min_compound_laps: int = 500,
     raw_dir: Path = Path("data/raw"),
 ) -> dict:
     dataset = json.loads(dataset_path.read_text(encoding="utf-8"))
     if dataset["schema_version"] != 1:
         raise ValueError("Unsupported prepared schema")
-    if horizons < 1 or bootstraps < 1:
-        raise ValueError("Horizons and bootstraps must be positive")
+    if horizons < 1 or bootstraps < 1 or not seeds:
+        raise ValueError("Horizons, bootstraps and seeds must be positive")
     table, by_cell = _lap_tables(dataset)
     train_races = [
         race for race, split in dataset["splits"].items() if split in ("train", "validation")
@@ -187,106 +224,115 @@ def evaluate(
         raise ValueError("No compound carries enough training laps for a wear curve")
     model = model.with_recency(_recency(model, dataset["windows"], table, fuel_slope))
 
-    rng = np.random.default_rng(seed)
     cells = [cell for cell in by_cell if cell[0] in train_races]
-    replicates = []
-    for _ in range(bootstraps):
-        sample = rng.integers(0, len(cells), len(cells))
-        sample_rows = [row for index in sample for row in cell_rows[cells[index]]]
-        _, coefficients = fit(sample_rows, minimum_laps=min_compound_laps)
-        curve_width = 1 + len(model.knot_ages)
-        block = 1 + curve_width
-        warmup_offset = len(model.compounds) * block
-        replicates.append(
-            {
-                "wear": {
-                    name: coefficients[i * block + 1 : (i + 1) * block]
-                    for i, name in enumerate(model.compounds)
-                },
-                "intercepts": {
-                    name: float(coefficients[i * block]) for i, name in enumerate(model.compounds)
-                },
-                "warmup": tuple(
-                    float(value)
-                    for value in coefficients[warmup_offset : warmup_offset + len(WARMUP_AGES)]
-                ),
-                "traffic": tuple(
-                    float(value)
-                    for value in coefficients[
-                        warmup_offset + len(WARMUP_AGES) : warmup_offset
-                        + len(WARMUP_AGES)
-                        + len(TRAFFIC_COLUMNS)
-                    ]
-                ),
-            }
-        )
+    replicate_sets = []
+    for seed in seeds:
+        rng = np.random.default_rng(seed)
+        replicates = []
+        for _ in range(bootstraps):
+            sample = rng.integers(0, len(cells), len(cells))
+            sample_rows = [row for index in sample for row in cell_rows[cells[index]]]
+            _, coefficients = fit(sample_rows, minimum_laps=min_compound_laps)
+            replicates.append(_replicate_blocks(model, coefficients))
+        replicate_sets.append(replicates)
     curve_sd = {
-        name: float(np.std([curve_value(rep["wear"][name], CURVE_SD_AGE) for rep in replicates]))
+        name: float(
+            np.std([curve_value(rep["wear"][name], CURVE_SD_AGE) for rep in replicate_sets[0]])
+        )
         for name in model.compounds
     }
 
     errors = defaultdict(lambda: [0.0, 0.0, 0])
+    seed_bagged = defaultdict(lambda: defaultdict(lambda: [0.0, 0]))
+    conformal_residual = defaultdict(list)
+    conformal_abs = defaultdict(list)
+    diffs = defaultdict(dict)
     covered = defaultdict(lambda: [0, 0, 0])
     horizon_counts = defaultdict(int)
     for window in dataset["windows"]:
         if window["split"] == "train" or window["compound"] not in model.compounds:
             continue
+        compound = window["compound"]
         ages = _history(window, table)
         mu, recent = _level(model, window, ages)
         history_seconds = np.array(window["history_seconds"])
         history_basis = np.array([wear_basis(age, model.knot_ages) for age in ages])
-
-        rep_parts = []
-        if window["split"] == "test":
-            for rep in replicates:
-                structured = (
-                    history_basis @ rep["wear"][window["compound"]]
-                    + rep["intercepts"][window["compound"]]
-                    + np.array([warmup_penalty(rep["warmup"], age) for age in ages])
-                )
-                residual = history_seconds - structured
-                rep_mu = float(residual.mean())
-                rep_parts.append((rep, rep_mu, float(residual[-3:].mean()) - rep_mu))
+        targets = []
         for horizon in range(1, horizons + 1):
             target = table.get(
                 (window["race_id"], window["driver"], window["cutoff_lap"] + horizon)
             )
             if target is None or target["stint"] != window["stint"]:
                 continue
-            actual = target["seconds"]
-            point = (
+            targets.append((horizon, target))
+        if not targets:
+            continue
+        for horizon, _ in targets:
+            horizon_counts[horizon] += 1
+        point = np.array(
+            [
                 mu
                 + model.recency * recent
-                + model.pace(window["compound"], target["tyre_age"])
+                + model.pace(compound, target["tyre_age"])
                 + fuel_slope * (target["number"] - window["cutoff_lap"])
+                for _, target in targets
+            ]
+        )
+        target_basis = np.array([wear_basis(t["tyre_age"], model.knot_ages) for _, t in targets])
+        target_ages = [t["tyre_age"] for _, t in targets]
+        fuel_column = np.array(
+            [fuel_slope * (t["number"] - window["cutoff_lap"]) for _, t in targets]
+        )[None, :]
+        for si, (seed, replicates) in enumerate(zip(seeds, replicate_sets)):
+            win_diffs = np.zeros((len(seeds), horizons))
+            wear = np.array([rep["wear"][compound] for rep in replicates])
+            intercept = np.array([rep["intercepts"][compound] for rep in replicates])
+            warmup = np.array([rep["warmup"] for rep in replicates])
+            structured = wear @ history_basis.T + intercept[:, None] + _warmup_columns(warmup, ages)
+            residual = history_seconds[None, :] - structured
+            rep_mu = residual.mean(axis=1)
+            rep_recent = residual[:, -3:].mean(axis=1) - rep_mu
+            predictions = (
+                rep_mu[:, None]
+                + model.recency * rep_recent[:, None]
+                + (target_basis @ wear.T).T
+                + intercept[:, None]
+                + _warmup_columns(warmup, target_ages)
+                + fuel_column
             )
+            bagged = predictions.mean(axis=0)
+            spread = np.sqrt(predictions.var(axis=0) + model.sigma**2)
+            for index, (horizon, target) in enumerate(targets):
+                actual = target["seconds"]
+                if window["split"] == "test":
+                    seed_bagged[horizon][seed][0] += abs(bagged[index] - actual)
+                    seed_bagged[horizon][seed][1] += 1
+                    conformal_abs[window["split"]].append((horizon, abs(bagged[index] - actual)))
+                else:
+                    conformal_residual[horizon].append(abs(bagged[index] - actual))
+                win_diffs[si, horizon - 1] = abs(bagged[index] - actual)
+                bucket = errors[(window["split"], horizon, "wear_bagged")]
+                bucket[0] += abs(bagged[index] - actual)
+                bucket[1] += (bagged[index] - actual) ** 2
+                bucket[2] += 1
+                band = covered[window["split"]]
+                band[0] += int(abs(point[index] - actual) <= Z80 * spread[index])
+                band[1] += int(abs(point[index] - actual) <= Z95 * spread[index])
+                band[2] += 1
+        diffs[window["split"]][(window["race_id"], window["driver"], window["cutoff_lap"])] = (
+            win_diffs.mean(axis=0)
+        )
+        for index, (horizon, target) in enumerate(targets):
+            actual = target["seconds"]
             for name, forecast in (
                 ("last_value", last_value(window["history_seconds"], horizon)),
                 ("linear_trend", linear_trend(window["history_seconds"], horizon)),
-                ("wear", point),
+                ("wear", float(point[index])),
             ):
                 bucket = errors[(window["split"], horizon, name)]
                 bucket[0] += abs(forecast - actual)
                 bucket[1] += (forecast - actual) ** 2
                 bucket[2] += 1
-            horizon_counts[horizon] += 1
-            if not rep_parts:
-                continue
-            predictions = np.array(
-                [
-                    rep_mu
-                    + model.recency * rep_recent
-                    + curve_value(rep["wear"][window["compound"]], target["tyre_age"])
-                    + rep["intercepts"][window["compound"]]
-                    + warmup_penalty(rep["warmup"], target["tyre_age"])
-                    for rep, rep_mu, rep_recent in rep_parts
-                ]
-            )
-            spread = math.sqrt(float(predictions.var()) + model.sigma**2)
-            band = covered[window["split"]]
-            band[0] += int(abs(point - actual) <= Z80 * spread)
-            band[1] += int(abs(point - actual) <= Z95 * spread)
-            band[2] += 1
     metrics = [
         {
             "split": split,
@@ -299,6 +345,75 @@ def evaluate(
         for (split, horizon, name), (total, square, count) in sorted(errors.items())
         if count
     ]
+    quantiles = {}
+    for alpha, name in ((0.80, "q80"), (0.95, "q95")):
+        quantiles[name] = {}
+        for horizon, residuals in sorted(conformal_residual.items()):
+            values = np.asarray(residuals)
+            level = min(1.0, math.ceil((len(values) + 1) * alpha) / len(values))
+            quantiles[name][str(horizon)] = round(float(np.quantile(values, level)), 4)
+    conformal_coverage = {}
+    for split, entries in sorted(conformal_abs.items()):
+        within80 = sum(1 for horizon, diff in entries if diff <= quantiles["q80"][str(horizon)])
+        within95 = sum(1 for horizon, diff in entries if diff <= quantiles["q95"][str(horizon)])
+        conformal_coverage[split] = {
+            "n": len(entries),
+            "within_80": within80,
+            "within_95": within95,
+            "rate_80": round(within80 / len(entries), 4) if entries else None,
+            "rate_95": round(within95 / len(entries), 4) if entries else None,
+        }
+    detection = {}
+    runs = cliff.stints_by_key(dataset["laps"])
+    laps_by_key: dict = {}
+    for lap in dataset["laps"]:
+        laps_by_key.setdefault((lap["race_id"], lap["driver"], lap["stint"]), []).append(lap)
+    for split in ("validation", "test"):
+        counts = {"matched": 0, "missed": 0, "false_alarm": 0}
+        for window in dataset["windows"]:
+            if window["split"] != split:
+                continue
+            label = cliff.cliff_label(window, runs, laps_by_key)
+            if label is None:
+                continue
+            diffs_by_horizon = diffs.get(split, {}).get(
+                (window["race_id"], window["driver"], window["cutoff_lap"])
+            )
+            if diffs_by_horizon is None:
+                continue
+            flags = [
+                diffs_by_horizon[horizon - 1] > quantiles["q95"].get(str(horizon), math.inf)
+                for horizon in range(1, horizons)
+            ]
+            detected = any(flags[index] and flags[index + 1] for index in range(len(flags) - 1))
+            if label == 1:
+                counts["matched" if detected else "missed"] += 1
+            elif detected:
+                counts["false_alarm"] += 1
+        matched, false_alarm, missed = (
+            counts["matched"],
+            counts["false_alarm"],
+            counts["missed"],
+        )
+        precision = matched / (matched + false_alarm) if matched + false_alarm else None
+        recall = matched / (matched + missed) if matched + missed else None
+        detection[split] = {
+            **counts,
+            "precision": round(precision, 4) if precision is not None else None,
+            "recall": round(recall, 4) if recall is not None else None,
+            "f1": (
+                round(2 * precision * recall / (precision + recall), 4)
+                if precision and recall
+                else None
+            ),
+        }
+    seed_spread = {}
+    for horizon, per_seed in sorted(seed_bagged.items()):
+        means = [total / count for total, count in per_seed.values() if count]
+        seed_spread[str(horizon)] = {
+            "mae_mean": round(float(np.mean(means)), 4) if means else None,
+            "mae_std": round(float(np.std(means)), 4) if means else None,
+        }
     result = {
         "schema_version": 1,
         "dataset_id": dataset["dataset_id"],
@@ -306,8 +421,10 @@ def evaluate(
         "settings": {
             "horizons": horizons,
             "bootstraps": bootstraps,
-            "seed": seed,
+            "seeds": list(seeds),
             "train_splits": ["train", "validation"],
+            "point": "bagged bootstrap mean; wear is the single full fit",
+            "intervals": "conformal quantiles of pooled validation residuals",
             "note": "validation metrics are training diagnostics; test is the held-out evaluation",
         },
         "weights": {
@@ -335,15 +452,25 @@ def evaluate(
             }
             for split, (within80, within95, total) in sorted(covered.items())
         },
+        "conformal": {
+            "calibration": "validation_residuals_pooled_over_seeds",
+            "q80": quantiles["q80"],
+            "q95": quantiles["q95"],
+            "coverage": conformal_coverage,
+        },
+        "conformal_detection": detection,
+        "seed_spread": seed_spread,
         "horizon_counts": {str(h): n for h, n in sorted(horizon_counts.items())},
         "metrics": metrics,
     }
     atomic_write(output_path, lambda path: path.write_text(json_text(result), encoding="utf-8"))
     logger.info(
-        "wear_evaluated horizons=%s bootstraps=%s metrics=%s coverage=%s",
+        "wear_evaluated horizons=%s bootstraps=%s seeds=%s metrics=%s coverage=%s conformal=%s",
         horizons,
         bootstraps,
+        list(seeds),
         len(metrics),
         result["coverage"],
+        result["conformal"]["coverage"],
     )
     return result

@@ -1,6 +1,8 @@
 import json
 
 import numpy as np
+import pytest
+from sklearn.metrics import f1_score
 
 from tyrecliff.models import cliff
 from tyrecliff.pipeline.cliff_probability import run
@@ -135,3 +137,30 @@ def test_pipeline_writes_calibration_artifact_deterministically(tmp_path):
         assert 0.0 <= entry["calibrated"]["auc"] <= 1.0
     again = run(dataset_path, tmp_path / "again.json")
     assert again["splits"] == result["splits"]
+
+
+def test_select_threshold_beats_half_on_separable_scores():
+    probabilities = np.array([0.9, 0.7, 0.4, 0.2, 0.15, 0.1])
+    y = np.array([1, 1, 0, 1, 0, 0])
+    threshold = cliff.select_threshold(probabilities, y)
+    assert threshold < 0.5
+    assert f1_score(y, probabilities >= threshold) >= f1_score(y, probabilities >= 0.5)
+
+
+def test_features_carry_phase_and_spread():
+    window = {
+        "race_id": "2023/1",
+        "driver": "44",
+        "stint": 1,
+        "cutoff_lap": 10,
+        "compound": "SOFT",
+        "tyre_age": 10,
+        "history_seconds": [90.0, 90.5, 91.0, 91.5, 92.0],
+        "history_track_temp_c": [30.0] * 5,
+    }
+    values = cliff.features(window, {"2023/1": 50})
+    assert len(values) == len(cliff.FEATURES)
+    assert values[cliff.FEATURES.index("race_phase")] == 0.2
+    assert values[cliff.FEATURES.index("history_spread")] == pytest.approx(
+        float(np.std(window["history_seconds"]))
+    )

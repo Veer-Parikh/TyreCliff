@@ -39,7 +39,7 @@ def main() -> int:
     wear.add_argument("--output", type=Path, default=Path("artifacts/wear.json"))
     wear.add_argument("--horizons", type=int, default=15)
     wear.add_argument("--bootstraps", type=int, default=40)
-    wear.add_argument("--seed", type=int, default=42)
+    wear.add_argument("--seeds", default="42,43,44")
     report_card = commands.add_parser(
         "report-card", help="Grade every recorded pit stop under measured assumptions"
     )
@@ -112,7 +112,13 @@ def main() -> int:
             elif args.command == "wear":
                 from tyrecliff.pipeline.wear import evaluate as wear_evaluate
 
-                wear_evaluate(args.dataset, args.output, args.horizons, args.bootstraps, args.seed)
+                wear_evaluate(
+                    args.dataset,
+                    args.output,
+                    args.horizons,
+                    args.bootstraps,
+                    tuple(int(value) for value in args.seeds.split(",") if value),
+                )
             elif args.command == "report-card":
                 from tyrecliff.pipeline.report_card import grade
 

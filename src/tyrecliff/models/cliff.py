@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from math import isfinite
 from statistics import median
 
@@ -18,6 +19,9 @@ BINS = 10
 FEATURES = (
     "history_slope",
     "history_deviation",
+    "history_spread",
+    "recent_delta",
+    "race_phase",
     "tyre_age",
     "laps_remaining",
     "track_temp",
@@ -101,9 +105,16 @@ def history_slope(history: list[float]) -> float:
 def features(window: dict, scheduled: dict) -> list[float]:
     history = window["history_seconds"]
     temperatures = window.get("history_track_temp_c") or []
+    mean_history = sum(history) / len(history)
+    spread = math.sqrt(sum((seconds - mean_history) ** 2 for seconds in history) / len(history))
+    recent = sum(history[-3:]) / 3
+    older = sum(history[:2]) / 2
     values = [
         history_slope(history),
         history[-1] - median(history),
+        spread,
+        recent - older,
+        window["cutoff_lap"] / scheduled[window["race_id"]],
         float(window["tyre_age"]),
         float(scheduled[window["race_id"]] - window["cutoff_lap"]),
         sum(temperatures) / len(temperatures) if temperatures else 0.0,
@@ -139,6 +150,25 @@ def fit_logistic(x: np.ndarray, y: np.ndarray):
         model = LogisticRegression(C=1.0, max_iter=2000)
     model.fit(x, y)
     return model
+
+
+def fit_gbm(x: np.ndarray, y: np.ndarray):
+    """Gradient-boosted risk model; shallow and capped to stay inside noise."""
+    from sklearn.ensemble import HistGradientBoostingClassifier
+
+    model = HistGradientBoostingClassifier(
+        max_iter=200, learning_rate=0.05, max_depth=3, random_state=0
+    )
+    model.fit(x, y)
+    return model
+
+
+def select_threshold(probabilities: np.ndarray, y: np.ndarray) -> float:
+    """F1-maximising decision threshold on the split the threshold is fitted on."""
+    from sklearn.metrics import f1_score
+
+    candidates = np.unique(np.quantile(probabilities, np.linspace(0.5, 0.995, 40)))
+    return float(max(candidates, key=lambda t: f1_score(y, (probabilities >= t).astype(int))))
 
 
 def fit_calibration(probabilities: np.ndarray, y: np.ndarray):

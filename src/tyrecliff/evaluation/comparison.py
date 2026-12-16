@@ -112,3 +112,77 @@ def compare_cliffs(dataset: dict, predictions: list[dict], model_names: tuple[st
                 }
             )
     return results
+
+
+DETECTION_THRESHOLDS = (0.5, 0.75, 1.0, 1.25, 1.5, 2.0)
+
+
+def _persistent_labels(dataset: dict) -> dict:
+    """Persistent-cliff label per window key, from the recovery rule."""
+    from tyrecliff.models import cliff
+
+    laps_by_key: dict = {}
+    for lap in dataset["laps"]:
+        laps_by_key.setdefault((lap["race_id"], lap["driver"], lap["stint"]), []).append(lap)
+    runs = cliff.stints_by_key(dataset["laps"])
+    return {
+        (window["race_id"], window["driver"], window["cutoff_lap"]): cliff.cliff_label(
+            window, runs, laps_by_key
+        )
+        for window in dataset["windows"]
+    }
+
+
+def _f1(counts) -> float:
+    tp, fp, fn = counts["matched"], counts["false_alarm"], counts["missed"]
+    precision = tp / (tp + fp) if tp + fp else 0.0
+    recall = tp / (tp + fn) if tp + fn else 0.0
+    return 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+
+
+def calibrate_detection(
+    dataset: dict,
+    predictions: list[dict],
+    model_names: tuple[str, ...],
+    thresholds: tuple[float, ...] = DETECTION_THRESHOLDS,
+) -> list[dict]:
+    """Pick each forecaster's detection delta on validation, then score test there."""
+    forecasts = defaultdict(dict)
+    for row in predictions:
+        forecasts[(row["model"], *window_key(row))][row["horizon"]] = row["predicted_seconds"]
+    labels = _persistent_labels(dataset)
+    results = []
+    for model in model_names:
+        cells = defaultdict(lambda: defaultdict(Counter))
+        for window in dataset["windows"]:
+            if window["split"] == "train":
+                continue
+            label = labels.get((window["race_id"], window["driver"], window["cutoff_lap"]))
+            if label is None:
+                continue
+            paired = forecasts[model, *window_key(window)]
+            prefix = [paired[lead] for lead in sorted(paired)]
+            for threshold in thresholds:
+                predicted = cliff_onset(window["history_seconds"], prefix, threshold)
+                counts = cells[threshold][window["split"]]
+                if label == 1:
+                    counts["matched" if predicted is not None else "missed"] += 1
+                elif predicted is not None:
+                    counts["false_alarm"] += 1
+        chosen = max(thresholds, key=lambda threshold: _f1(cells[threshold]["validation"]))
+        row = {"model": model, "threshold": chosen}
+        for split in ("validation", "test"):
+            counts = cells[chosen][split]
+            tp, fp, fn = counts["matched"], counts["false_alarm"], counts["missed"]
+            precision = tp / (tp + fp) if tp + fp else None
+            recall = tp / (tp + fn) if tp + fn else None
+            row[split] = {
+                "matched": tp,
+                "missed": fn,
+                "false_alarm": fp,
+                "precision": round(precision, 4) if precision is not None else None,
+                "recall": round(recall, 4) if recall is not None else None,
+                "f1": round(_f1(counts), 4),
+            }
+        results.append(row)
+    return results

@@ -9,7 +9,11 @@ from pathlib import Path
 import torch
 
 from tyrecliff.core.artifacts import atomic_write, json_text
-from tyrecliff.evaluation.comparison import compare_cliffs, compare_predictions
+from tyrecliff.evaluation.comparison import (
+    calibrate_detection,
+    compare_cliffs,
+    compare_predictions,
+)
 from tyrecliff.features.sequence import ablation_channels
 from tyrecliff.models.sequence import MODELS, SequenceForecaster, save_bundle
 from tyrecliff.pipeline.baseline import MODELS as BASELINES
@@ -286,6 +290,7 @@ def run(
         "test_error_by_seed": per_seed_errors,
         "metrics": compare_predictions(dataset, predictions, names),
         "cliffs": compare_cliffs(dataset, predictions, names),
+        "detection_calibrated": calibrate_detection(dataset, predictions, names),
         "predictions": predictions,
     }
     atomic_write(output, lambda path: path.write_text(json_text(result), encoding="utf-8"))

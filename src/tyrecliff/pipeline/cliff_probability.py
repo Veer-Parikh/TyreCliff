@@ -67,10 +67,11 @@ def run(dataset_path: Path, output_path: Path, plot_path: Path | None = None) ->
     if len(set(y[train].tolist())) < 2:
         raise ValueError("Training split needs both cliff classes")
     xs, _, _ = cliff.standardize(x, x[train])
-    model = cliff.fit_logistic(xs[train], y[train])
+    model = cliff.fit_gbm(xs[train], y[train])
     validation = np.asarray([split == "validation" for split in splits])
     validation_raw = model.predict_proba(xs[validation])[:, 1]
     calibrator = cliff.fit_calibration(validation_raw, y[validation])
+    threshold = cliff.select_threshold(validation_raw, y[validation])
     result_splits = {}
     for name in SPLITS:
         mask = np.asarray([split == name for split in splits])
@@ -83,6 +84,7 @@ def run(dataset_path: Path, output_path: Path, plot_path: Path | None = None) ->
             "positives": int(y[mask].sum()),
             "raw": cliff.metrics(raw, y[mask]),
             "calibrated": cliff.metrics(calibrated, y[mask]),
+            "calibrated_at_threshold": cliff.metrics(calibrated, y[mask], threshold=threshold),
             "reliability": cliff.reliability(calibrated, y[mask]),
         }
     if plot_path is not None and "test" in result_splits:
@@ -97,7 +99,8 @@ def run(dataset_path: Path, output_path: Path, plot_path: Path | None = None) ->
             "recovery_seconds": cliff.RECOVERY_SECONDS,
             "recovery_window": cliff.RECOVERY_WINDOW,
             "features": names,
-            "model": "logistic_regression",
+            "model": "gradient_boosting",
+            "threshold": round(threshold, 4),
             "calibration": "isotonic_fit_on_validation",
             "bins": cliff.BINS,
         },

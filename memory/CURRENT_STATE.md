@@ -30,10 +30,14 @@ calls were positional. The 2026 final exam (phase 7 step 5) then ran under froze
 cancelled), and the result published as measured — last value wins every horizon on the
 untouched season, cliff detection still misses more than it matches, and the wear band that tied
 at h5–15 on 2025 wins narrowly on 2026 ([exam audit](../docs/audits/2026-12-16-2026-exam.md)).
-Calibrated cliff probability (phase 7 step 2 addendum) closed 2026-12-16 as a measured
-negative: the machinery ships with reliability diagrams, but AUC 0.570 on 2025 and 0.465 on the
-untouched 2026 leave the calibrated probability equal to the base rate
-([audit](../docs/audits/2026-12-16-cliff-probability.md)). No phase-7 items remain open.
+The cliff-risk model is now a shallow capped GBM: AUC 0.685 on 2025 and 0.650 on the untouched
+2026 (from 0.570/0.465 under the logistic), so cliffs can be ranked and triaged, though absolute
+probabilities stay base-rate close and thresholded detection plateaus at F1 ≤ 0.19 under every
+detector tried ([ADR 0014](../decisions/0014-conformal-wear-intervals-and-detection-calibration.md),
+[audit](../docs/audits/2026-12-16-conformal-and-detection.md)). Conformal wear intervals
+restore nominal coverage on the frozen test split (81.2%/95.3% vs 73.9%/86.1% for the band) and
+improve the exam split without reaching nominal. Open after phase 7: INTERMEDIATE identification
+under mixed conditions, undercut/position effects in replay, and a LICENSE file.
 
 - [Frontend runbook](../docs/runbooks/frontend.md) · [ADR 0008](../docs/decisions/0008-static-nextjs-frontend.md)
 - [Step 1 corrections audit](../docs/audits/2026-12-15-step1-corrections.md) · [Phase 7 plan](../docs/plans/phases/phase-7-wear-and-report-card.md)
