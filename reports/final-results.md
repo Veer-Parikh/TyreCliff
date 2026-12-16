@@ -90,18 +90,25 @@ Roughly 80–90% of the next-lap sensitivity sits on the most recent lap for eve
 
 Test split, re-scored on persistent cliffs. The original label counted any two-lap 1.0 s slowdown above the history median as a cliff; the 2026-12-15 recovery audit found 219 of the 448 test windows return to within 0.5 s of the pre-cliff median on the same stint within five laps — worn tyres rarely recover, so those windows are traffic, mistakes or caution artefacts. Demoting recovered windows to negatives leaves 229 persistent events, 85 of them with no other-driver slowdown in the window. Censored windows (3,442) remain excluded. Matched means the model's forecast prefix and the actual both show an onset; onset error is in laps, weighted by matches.
 
-| Forecaster | Matched | Missed | False alarms | Onset MAE (laps) |
-| --- | ---: | ---: | ---: | ---: |
-| Last value | 65 | 164 | 423 | 0.062 |
-| Linear trend | 73 | 156 | 878 | 0.192 |
-| Gradient boosting | 37 | 192 | 1,279 | 0.189 |
-| Scratch RNN | 45 | 184 | 1,347 | 0.311 |
-| Scratch LSTM | 60 | 169 | 1,961 | 0.267 |
-| PyTorch GRU | 26 | 203 | **195** | **0.038** |
-| PyTorch LSTM | 26 | 203 | 202 | 0.077 |
-| Temporal Transformer | 21 | 208 | 384 | 0.143 |
+| Forecaster | Matched | Missed | False alarms | Precision | Recall | F1 | Onset MAE (laps) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Last value | 65 | 164 | 423 | 0.133 | 0.284 | **0.181** | 0.062 |
+| Linear trend | 73 | 156 | 878 | 0.077 | **0.319** | 0.124 | 0.192 |
+| Gradient boosting | 37 | 192 | 1,279 | 0.028 | 0.162 | 0.048 | 0.189 |
+| Scratch RNN | 45 | 184 | 1,347 | 0.032 | 0.197 | 0.056 | 0.311 |
+| Scratch LSTM | 60 | 169 | 1,961 | 0.030 | 0.262 | 0.053 | 0.267 |
+| PyTorch GRU | 26 | 203 | **195** | 0.118 | 0.114 | 0.116 | **0.038** |
+| PyTorch LSTM | 26 | 203 | 202 | 0.114 | 0.114 | 0.114 | 0.077 |
+| Temporal Transformer | 21 | 208 | 384 | 0.052 | 0.092 | 0.066 | 0.143 |
 
 On persistent cliffs every model misses more than it matches (miss rates 72–91%). The two regimes survive the correction: the PyTorch models stay conservative — 195–202 false alarms against 229 events and onset error 0.04–0.08 laps when they fire — while trend extrapolators fire constantly (878–1,961 false alarms) because projected continued degradation crosses the threshold on stable stints. The originally published table, which counted recoverable traffic events as detections, is superseded; see the [correction audit](../docs/audits/2026-12-15-step1-corrections.md).
+
+Precision, recall and F1 derive from the same cells: positives are the 229 persistent events and
+true negatives are 13,813 demoted-plus-original negatives minus false alarms. Accuracy is not
+reported: at a 2.2% base rate every model scores between 0.85 and 0.97, and the accuracy
+ordering merely reproduces the false-alarm ordering rather than any detection quality. The
+probabilistic companion in the next section reports Brier, log loss and AUC instead, because at
+a 0.5 decision threshold no window ever fires and its precision and recall degenerate.
 
 ## Calibrated cliff probability
 
