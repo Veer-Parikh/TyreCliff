@@ -55,17 +55,26 @@ Last value wins both buckets; the PyTorch models are close behind. Every model i
 
 ## Ablations and gradients
 
-Validation RMSE at the final epoch (20), single seed, no early stopping; variants apply to the sequence models only. Differences below roughly 0.05 s are within epoch-to-epoch curve noise.
+Validation RMSE at the final epoch (20), no early stopping; variants apply to the sequence
+models only. The base row is the single frozen fit (seed 42); variants are means over three
+seeds (42–44) with seed spreads up to 0.13 s, so differences below 0.1 s are within seed noise.
+This table supersedes the single-seed version published on 2026-12-15.
 
 | Variant | PyTorch GRU | PyTorch LSTM | Temporal Transformer |
 | --- | ---: | ---: | ---: |
 | Base (history 5, width 16) | 1.164 | **1.118** | 1.187 |
-| Shorter history (2–3 laps) | 1.393 | 1.417 | 1.388 |
-| Narrower hidden (8) | 1.288 | 1.390 | 1.295 |
-| Fuel proxy channel | 1.607 | 1.709 | 1.250 |
-| Track temperature channel | 1.330 | 1.189 | **1.124** |
+| Shorter history (2–3 laps) | 1.421 | 1.408 | 1.322 |
+| Narrower hidden (8) | 1.368 | 1.363 | 1.236 |
+| Fuel proxy channel | 1.470 | 1.659 | 1.281 |
+| Track temperature channel | 1.349 | 1.263 | **1.169** |
 
-Weather coverage is 100%, so both covariate channels are scored on every window. History length and width both matter: halving either degrades every model. The lap-number fuel proxy hurts all three models at this width and epoch budget — the residual history already carries the signal the proxy would add. Track temperature is mixed: it helps the Transformer (1.187 → 1.124 s) and hurts the recurrent models, plausibly because a two-channel input dilutes their narrower state.
+History length and width degrade every model beyond seed noise (+0.14 to +0.54 s), and the fuel
+proxy hurts the recurrent models (GRU +0.31, LSTM +0.54) while leaving the transformer within
+noise (+0.09): the residual history already carries what the proxy would add. Track temperature
+is where multi-seed changes the verdict: the single-seed run showed it helping the transformer
+(1.187 → 1.124), but across three seeds the effect is −0.018 s on the transformer — within
+noise — against +0.15 to +0.19 s on the recurrent models. No covariate channel earns its place
+at this width and epoch budget.
 
 Input gradients on the longest validation stints (78 laps, 330 windows), mean |∂ŷ₁/∂input| per lap offset from −4 to 0:
 

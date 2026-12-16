@@ -1,6 +1,6 @@
 """Single-layer, batch-first recurrent networks with explicit BPTT."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 
 import numpy as np
 from numpy.typing import NDArray
@@ -140,3 +140,25 @@ class Recurrent:
         return Gradients(
             Weights(weight_ih, weight_hh, bias, bias.copy()), input_grad, hidden_grad, cell_grad
         )
+
+
+def save_scratch(path, entries: dict, scalars: dict) -> None:
+    """Persist trained scratch recurrent weights, heads and framing scalars."""
+    arrays = {}
+    for name, (model, head, bias) in entries.items():
+        arrays[f"{name}.head"] = head
+        arrays[f"{name}.bias"] = bias
+        for field in fields(Weights):
+            arrays[f"{name}.weight.{field.name}"] = getattr(model.weights, field.name)
+    np.savez_compressed(
+        path, **arrays, **{key: np.asarray(value) for key, value in scalars.items()}
+    )
+
+
+def load_scratch(path, name: str, *, lstm: bool, hidden_size: int, seed: int = 0):
+    """Rebuild a trained scratch recurrent model with its head from a saved bundle."""
+    data = np.load(path)
+    model = Recurrent(1, hidden_size, lstm=lstm, seed=seed)
+    for field in fields(Weights):
+        getattr(model.weights, field.name)[...] = data[f"{name}.weight.{field.name}"]
+    return model, data[f"{name}.head"], data[f"{name}.bias"]

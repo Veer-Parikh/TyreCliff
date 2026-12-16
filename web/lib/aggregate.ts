@@ -120,16 +120,27 @@ export function ablationTable(curves: CurveRow[], ablations: CurveRow[]): Ablati
   for (const row of all) {
     finals.set(keyOf(row), Math.max(finals.get(keyOf(row)) ?? 0, row.epoch));
   }
-  const latest = new Map<string, number>();
+  const latest = new Map<string, number[]>();
   for (const row of all) {
-    if (row.epoch === finals.get(keyOf(row))) latest.set(keyOf(row), row.validation_rmse_seconds);
+    if (row.epoch === finals.get(keyOf(row))) {
+      const key = keyOf(row);
+      latest.set(key, [...(latest.get(key) ?? []), row.validation_rmse_seconds]);
+    }
   }
   const models = [...new Set(all.map((row) => row.model))].sort();
   const variants = [...new Set(all.map((row) => row.variant ?? "base"))].sort();
   return variants.map((variant) => ({
     variant,
     values: Object.fromEntries(
-      models.map((model) => [model, latest.get(`${model}|${variant}`) ?? null]),
+      models.map((model) => {
+        const values = latest.get(`${model}|${variant}`);
+        return [
+          model,
+          values && values.length
+            ? values.reduce((total, value) => total + value, 0) / values.length
+            : null,
+        ];
+      }),
     ),
   }));
 }

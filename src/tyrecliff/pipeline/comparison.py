@@ -11,13 +11,14 @@ import torch
 from tyrecliff.core.artifacts import atomic_write, json_text
 from tyrecliff.evaluation.comparison import compare_cliffs, compare_predictions
 from tyrecliff.features.sequence import ablation_channels
-from tyrecliff.models.sequence import MODELS, SequenceForecaster
+from tyrecliff.models.sequence import MODELS, SequenceForecaster, save_bundle
 from tyrecliff.pipeline.baseline import MODELS as BASELINES
 from tyrecliff.pipeline.baseline import validate_windows
 
 logger = logging.getLogger(__name__)
 SCRATCH_MODELS = ("scratch_rnn", "scratch_lstm")
-SEED = 42
+SEEDS = (42, 43, 44)
+SEED = SEEDS[0]
 BATCH_SIZE = 128
 LEARNING_RATE = 0.003
 WIDTH = 16
@@ -32,14 +33,14 @@ def _read_predictions(path: Path, dataset: dict) -> list[dict]:
     return result["predictions"]
 
 
-def _fit(name, inputs, targets, observed, training, validation, width, epochs, scale):
+def _fit(name, inputs, targets, observed, training, validation, width, epochs, scale, seed):
     curves = []
     with torch.random.fork_rng(devices=[]):
-        torch.random.default_generator.manual_seed(SEED)
+        torch.random.default_generator.manual_seed(seed)
         model = SequenceForecaster(
             name, inputs.shape[1], targets.shape[1], width, input_size=inputs.shape[2]
         )
-        shuffle = torch.Generator().manual_seed(SEED)
+        shuffle = torch.Generator().manual_seed(seed)
         optimizer = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE)
         for epoch in range(1, epochs + 1):
             model.train()
@@ -56,7 +57,9 @@ def _fit(name, inputs, targets, observed, training, validation, width, epochs, s
                 rmse = error.square().mean().sqrt().item() * scale
             if not math.isfinite(rmse):
                 raise ValueError(f"Nonfinite validation error from {name} at epoch {epoch}")
-            curves.append({"model": name, "epoch": epoch, "validation_rmse_seconds": rmse})
+            curves.append(
+                {"model": name, "epoch": epoch, "validation_rmse_seconds": rmse, "seed": seed}
+            )
             logger.info("sequence_epoch model=%s epoch=%s validation_rmse=%s", name, epoch, rmse)
     return model, curves
 
@@ -116,6 +119,7 @@ def run(
     curves = []
     ablation_curves = []
     gradients = []
+    fitted = {}
     covariates, covariate_info = ablation_channels(windows, train) if ablations else ({}, {})
     if covariate_info.get("track_temperature", {}).get("status") == "skipped":
         logger.warning("track_temperature_ablation_skipped %s", covariate_info["track_temperature"])
@@ -130,8 +134,9 @@ def run(
         )
     for name in MODELS:
         model, curve = _fit(
-            name, inputs, targets, observed, training, validation, WIDTH, epochs, scale
+            name, inputs, targets, observed, training, validation, WIDTH, epochs, scale, SEED
         )
+        fitted[name] = model
         curves.extend(curve)
         with torch.no_grad():
             for batch in scoring.split(BATCH_SIZE):
@@ -175,14 +180,26 @@ def run(
             }
         )
         for variant, variant_inputs, width in variants:
-            _, variant_curve = _fit(
-                name, variant_inputs, targets, observed, training, validation, width, epochs, scale
-            )
-            ablation_curves.extend(
-                {**row, "variant": variant, "history": variant_inputs.shape[1], "width": width}
-                for row in variant_curve
-            )
+            for seed in SEEDS:
+                _, variant_curve = _fit(
+                    name,
+                    variant_inputs,
+                    targets,
+                    observed,
+                    training,
+                    validation,
+                    width,
+                    epochs,
+                    scale,
+                    seed,
+                )
+                ablation_curves.extend(
+                    {**row, "variant": variant, "history": variant_inputs.shape[1], "width": width}
+                    for row in variant_curve
+                )
 
+    weights_path = output.with_name(output.stem + "-weights.pt")
+    save_bundle(weights_path, fitted, inputs.shape[1], targets.shape[1], WIDTH, inputs.shape[2])
     names = BASELINES + SCRATCH_MODELS + MODELS
     result = {
         "schema_version": 1,
@@ -190,7 +207,7 @@ def run(
         "split_id": dataset["split_id"],
         "torch_version": torch.__version__,
         "settings": {
-            "seed": SEED,
+            "seeds": list(SEEDS),
             "width": WIDTH,
             "batch_size": BATCH_SIZE,
             "epochs": epochs,
@@ -199,6 +216,7 @@ def run(
             "input": "history_residuals",
             "baseline_artifact": str(baseline_path),
             "scratch_artifact": str(scratch_path),
+            "weights": str(weights_path),
         },
         "normalization": {"center": center, "scale": scale},
         "curves": curves,

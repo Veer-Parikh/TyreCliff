@@ -117,10 +117,16 @@ export default function ResultsPage() {
     xAxis: { type: "value", name: "epoch", ...axis, min: 1 },
     yAxis: { type: "value", name: "validation RMSE (s)", scale: true, ...axis },
     series: curveModels.map((model) => {
-      const points = curveRows
-        .filter((row) => row.model === model)
-        .sort((a, b) => a.epoch - b.epoch)
-        .map((row) => [row.epoch, row.validation_rmse_seconds]);
+      const byEpoch = new Map<number, number[]>();
+      for (const row of curveRows.filter((entry) => entry.model === model)) {
+        byEpoch.set(row.epoch, [...(byEpoch.get(row.epoch) ?? []), row.validation_rmse_seconds]);
+      }
+      const points = [...byEpoch.entries()]
+        .sort((a, b) => a[0] - b[0])
+        .map(([epoch, values]) => [
+          epoch,
+          values.reduce((total, value) => total + value, 0) / values.length,
+        ]);
       return {
         name: model,
         type: "line",
@@ -298,8 +304,9 @@ export default function ResultsPage() {
             </table>
           </div>
           <p className="small muted" style={{ marginTop: 8 }}>
-            Single seed, fixed 20 epochs, no early stopping; differences below ~0.05 s are
-            within curve noise. Baselines are not retrained per variant.
+            Variants average seeds 42–44 at the final epoch; the base row is the single frozen
+            seed-42 fit. Fixed 20 epochs, no early stopping; differences below ~0.1 s are
+            within seed noise. Baselines are not retrained per variant.
           </p>
         </>
       )}

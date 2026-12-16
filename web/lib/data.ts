@@ -57,6 +57,7 @@ export interface CurveRow {
   variant?: string;
   history?: number;
   width?: number;
+  seed?: number;
 }
 
 export interface GradientRow {

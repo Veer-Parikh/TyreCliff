@@ -97,7 +97,13 @@ the [exam audit](../../audits/2026-12-16-2026-exam.md) and the
 
 ## Small gaps to close along the way
 
-- Persist trained weights (currently only metrics and predictions are artifacts).
-- CI coverage for `web/` (build + parity tests), not just Python.
-- A LICENSE file.
-- Multiple seeds for ablations; the current tables are single-seed.
+- Persist trained weights: closed 2026-12-16 — `tyrecliff compare` writes
+  `artifacts/comparison-weights.pt` (state dicts plus the architecture needed to rebuild them)
+  and `tyrecliff recurrent` writes `artifacts/recurrent-weights.npz` (weights, heads and
+  framing scalars); both reload for inference with round-trip tests.
+- CI coverage for `web/` (build + parity tests): closed earlier — the Checks workflow runs
+  `npm ci`, `npm test` and `npm run build` on every push.
+- A LICENSE file: still open.
+- Multiple seeds for ablations: closed 2026-12-16 — ablation variants fit seeds 42–44 (720
+  curve rows); plots and the results table show seed means with spreads up to 0.13 s, and the
+  single-seed track-temperature verdict is superseded in the results report.

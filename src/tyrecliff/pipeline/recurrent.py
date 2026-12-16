@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from tyrecliff.core.artifacts import atomic_write, json_text
-from tyrecliff.models.recurrent import Recurrent, Weights
+from tyrecliff.models.recurrent import Recurrent, Weights, save_scratch
 from tyrecliff.pipeline.baseline import validate_windows
 
 logger = logging.getLogger(__name__)
@@ -48,6 +48,7 @@ def train(dataset_path: Path, output_path: Path, epochs: int) -> dict:
 
     curves = []
     predictions = []
+    entries = {}
     for name in ("scratch_rnn", "scratch_lstm"):
         rng = np.random.default_rng(SETTINGS["seed"])
         hidden_size = SETTINGS["hidden_size"]
@@ -105,6 +106,18 @@ def train(dataset_path: Path, output_path: Path, epochs: int) -> dict:
                         "predicted_seconds": float(forecast[lead - 1]),
                     }
                 )
+        entries[name] = (model, head, bias)
+    weights_path = output_path.with_name(output_path.stem + "-weights.npz")
+    save_scratch(
+        weights_path,
+        entries,
+        {
+            "center": center,
+            "scale": scale,
+            "hidden_size": SETTINGS["hidden_size"],
+            "seed": SETTINGS["seed"],
+        },
+    )
     result = {
         "schema_version": 1,
         "dataset_id": dataset["dataset_id"],
@@ -114,6 +127,7 @@ def train(dataset_path: Path, output_path: Path, epochs: int) -> dict:
         "normalization": {"center": center, "scale": scale},
         "curves": curves,
         "predictions": predictions,
+        "weights": str(weights_path),
     }
     atomic_write(output_path, lambda path: path.write_text(json_text(result), encoding="utf-8"))
     logger.info("recurrent_finished predictions=%s output=%s", len(predictions), output_path)

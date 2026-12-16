@@ -4,6 +4,7 @@ import json
 import logging
 from collections import defaultdict
 from pathlib import Path
+from statistics import stdev
 
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
@@ -38,23 +39,36 @@ def render(comparison: Path, output_dir: Path) -> list[Path]:
             "Expected a comparison artifact with validation curves and input gradients"
         )
 
-    series = defaultdict(list)
+    raw = defaultdict(lambda: defaultdict(list))
     for row in result["curves"] + result.get("ablation_curves", []):
-        series[row["model"], row.get("variant", "reference")].append(
-            (row["epoch"], row["validation_rmse_seconds"])
+        raw[row["model"], row.get("variant", "reference")][row["epoch"]].append(
+            row["validation_rmse_seconds"]
         )
+    series = {
+        key: sorted(
+            (epoch, sum(values) / len(values), stdev(values) if len(values) > 1 else 0.0)
+            for epoch, values in epochs.items()
+        )
+        for key, epochs in raw.items()
+    }
     models = list(dict.fromkeys(model for model, _ in series))
     learning = Figure(figsize=(5 * len(models), 4), layout="constrained")
     FigureCanvasAgg(learning)
-    last_epoch = max(epoch for points in series.values() for epoch, _ in points)
+    last_epoch = max(point[0] for points in series.values() for point in points)
     for model, axis in zip(
         models, learning.subplots(1, len(models), squeeze=False)[0], strict=True
     ):
         for variant, label in VARIANT_LABELS.items():
             points = series.get((model, variant))
             if points:
-                epochs, rmse = zip(*sorted(points), strict=True)
-                axis.plot(epochs, rmse, marker=".", label=label)
+                epochs, mean, spread = zip(*points, strict=True)
+                axis.plot(epochs, mean, marker=".", label=label)
+                axis.fill_between(
+                    epochs,
+                    [value - deviation for value, deviation in zip(mean, spread)],
+                    [value + deviation for value, deviation in zip(mean, spread)],
+                    alpha=0.2,
+                )
         axis.set(title=MODEL_LABELS.get(model, model), xlabel="Epoch", ylabel="Validation RMSE (s)")
         if last_epoch == 1:
             axis.set_xticks([1])
