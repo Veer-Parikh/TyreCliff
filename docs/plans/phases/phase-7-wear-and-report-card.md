@@ -78,6 +78,16 @@ including a loss. The 2025 test split is no longer unseen (the 2026-12-15 review
 
 Done when: 2026 results are published with the frozen code and no post-hoc tuning.
 
+Step 5 status 2026-12-16: done. OpenF1 covers 2026 (25 race sessions; the frozen schedule
+excludes the two April meetings marked cancelled despite carrying timing data), 23 races were
+collected once with zero failures, and the frozen pipeline ran once on the four-season manifest
+under commit `60e8368` with no post-hoc tuning. Published as measured: last value wins every
+horizon on the untouched season (h1 MAE 0.517; torch_gru 29.6% above it vs 4.5% on 2025), cliff
+detection repeats 2025 (every model misses more of the 1,073 persistent events than it matches),
+and the wear band that tied at h5–15 on 2025 wins narrowly on 2026 (MAE 1.147 vs 1.149). See
+the [exam audit](../../audits/2026-12-16-2026-exam.md) and the
+[results report](../../reports/final-results.md).
+
 ## Small gaps to close along the way
 
 - Persist trained weights (currently only metrics and predictions are artifacts).

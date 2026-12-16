@@ -162,6 +162,35 @@ The strategy notebook also ships three synthetic scenarios exercising the decisi
 
 `collect` reuses existing snapshots, so reruns retry only missing races. The notebook runs in historical mode against `data/processed/dataset.json` and `artifacts/pit-strategy-cases.json`; set `fixture_mode = True` for the synthetic run. [Collection runbook](../docs/runbooks/collect-races.md) · [Preparation and baselines](../docs/runbooks/prepare-and-baseline.md)
 
+## 2026 final exam
+
+Phase 7 step 5 ran on 2026-12-16 under frozen code (commit `60e8368`): OpenF1 covers the 2026
+season (25 race sessions; the two April meetings marked cancelled but carrying timing data are
+excluded by the frozen schedule rule), 23 races were collected with zero failures, and the
+frozen pipeline ran once on a four-season manifest — train 2023–24, validation 2025, test the
+untouched 2026 season (15,220 test windows, 13,698 labelled at every horizon). Artifacts live
+under `artifacts/exam/` and the 2023–25 artifacts are untouched; commands, coverage and the
+full per-horizon tables are in the [exam audit](../docs/audits/2026-12-16-2026-exam.md).
+
+Headline on the unseen test split (MAE seconds, horizon 1):
+
+| Model | 2026 h1 | 2025 test h1 |
+| --- | --- | --- |
+| last_value | 0.517 | 0.377 |
+| torch_lstm | 0.665 | 0.403 |
+| torch_gru | 0.670 | 0.394 |
+| temporal_transformer | 0.715 | 0.474 |
+| linear_trend | 0.914 | 0.929 |
+| gradient_boosting | 1.032 | 0.633 |
+
+Last value wins every horizon on the untouched season; torch_gru sits 29.6% above it (4.5% on
+2025) and every learned model loses. Cliff detection repeats 2025: of 1,073 persistent events no
+model matches more than it misses (best: 320 matches from linear_trend at 1,841 false alarms).
+The wear decomposition, which tied last value at h5–15 on 2025, wins narrowly on 2026 (MAE
+1.147 vs 1.149; RMSE 3.585 vs 3.662) while interval coverage falls to 69.3% / 82.1% in the
+80/95% bands. The exam is published as measured: a loss for the sequence models, a narrow win
+for the wear band, detection still unsolved.
+
 ## Limitations
 
 The cliff label detects a two-lap slowdown relative to recent pace; the 2026-12-15 recovery audit showed 49% of test-split events recover on the same tyres within five laps, so detection tables are re-scored on persistent events only. The fuel feature is a lap-number proxy, and the ablation measured it as unhelpful at the tested width. Track status is derived from OpenF1 race-control messages, whose feed has documented gaps (the Spa 2024 red flag and an Imola 2025 safety-car lap passed as green); the case-selection sanity band mitigates this for replays but not for scoring. OpenF1 also publishes occasional records without timestamps (retained and excluded) and phantom one-lap stints (dropped). Ablations are single-seed with fixed epochs and no early stopping. The strategy model uses a fixed-cutoff linear forecast and holds its last predicted pace beyond the forecast horizon; the frozen fresh-tyre advantage was superseded by a measured ~1.3 s difference-in-differences gain, which flips two of the three cases. The replay omits traffic, competing strategies, neutralizations, compound rules and multiple future stops. Modeled differences require stronger assumptions than a paired forecast error comparison. [Covariate decision](../docs/decisions/0004-sequence-covariates.md) · [Strategy decision](../docs/decisions/0005-pit-strategy-replay.md) · [Source decision](../docs/decisions/0006-openf1-data-source.md)

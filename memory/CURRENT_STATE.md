@@ -1,4 +1,4 @@
-# Current state · 2026-12-15
+# Current state · 2026-12-16
 
 The project is complete on real data and now has an interactive frontend. Phase 1 collected 70 races (2023–2025: 22, 24, 24; 77,373 laps) from the free OpenF1 API after Formula 1's October 2026 authentication change (ADR 0006), with zero failures. Preparation produced 50,293 windows; baselines, scratch recurrent training and the eight-model comparison scored 725,872 paired predictions with validation-curve and gradient plots. Phase 6 froze three held-out 2025 strategy cases before any replay, executed the notebook in historical mode, and populated the [results report](../reports/final-results.md) and [blog draft](../reports/blog-draft.md).
 
@@ -25,8 +25,12 @@ from collected gaps with a clean-air window, curve-slope old-tyre carry, best-st
 break-even pit loss) the optimal-call share is 2.2%, median time lost 1.8 s, and 771 of 1,308
 stop-recommended grades pick an interior stop (median window 5 laps). The three frozen cases
 recommend stay-out (break-even 17.4 / −6.1 / 8.5 s against the 20–26 s grid): their recorded
-calls were positional. Phase 7 keeps: calibrated cliff probability, and step 5's frozen 2026
-exam.
+calls were positional. The 2026 final exam (phase 7 step 5) then ran under frozen commit
+`60e8368`: 23 races collected once (the frozen schedule excludes the two April meetings marked
+cancelled), and the result published as measured — last value wins every horizon on the
+untouched season, cliff detection still misses more than it matches, and the wear band that tied
+at h5–15 on 2025 wins narrowly on 2026 ([exam audit](../docs/audits/2026-12-16-2026-exam.md)).
+Phase 7 keeps: calibrated cliff probability.
 
 - [Frontend runbook](../docs/runbooks/frontend.md) · [ADR 0008](../docs/decisions/0008-static-nextjs-frontend.md)
 - [Step 1 corrections audit](../docs/audits/2026-12-15-step1-corrections.md) · [Phase 7 plan](../docs/plans/phases/phase-7-wear-and-report-card.md)
@@ -36,4 +40,4 @@ exam.
 - [Phase 5 covariate and plot verification](../docs/audits/2026-12-14-sequence-covariates-and-plots.md)
 - [Phase 5 comparison verification](../docs/audits/2026-12-14-sequence-comparison.md)
 - [Phase 4 verification and collection pilot](../docs/audits/2026-12-14-recurrent-and-collection.md)
-- [Latest changelog](changelog/2026-12-15.md)
+- [Latest changelog](changelog/2026-12-16.md)
