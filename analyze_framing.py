@@ -5,7 +5,8 @@ Reads comparison artifacts and prints a JSON summary:
 - per-seed test MAE spread for the sequence models (from test_error_by_seed)
 - paired bootstrap CI of the MAE difference against last value for each sequence model
 
-Run: .venv/Scripts/python.exe analyze_framing.py
+Run: .venv/Scripts/python.exe analyze_framing.py [name=artifact.json ...]; without
+arguments the frozen 2023-25 pair is compared.
 """
 
 import json
@@ -89,11 +90,14 @@ def paired_ci(path, model, reference="last_value"):
 
 
 if __name__ == "__main__":
+    pairs = [tuple(argument.partition("=")[::2]) for argument in sys.argv[1:]]
+    if not pairs:
+        pairs = [
+            ("pace_offset", "artifacts/comparison.json"),
+            ("delta", "artifacts/comparison-delta.json"),
+        ]
     summary = {"framings": {}, "seed_spread": {}, "paired_ci": {}}
-    for name, path in (
-        ("pace_offset", "artifacts/comparison.json"),
-        ("delta", "artifacts/comparison-delta.json"),
-    ):
+    for name, path in pairs:
         summary["framings"][name] = pooled_metrics(path)
         summary["seed_spread"][name] = seed_spread(path)
         summary["paired_ci"][name] = {model: paired_ci(path, model) for model in SEQUENCE_MODELS}

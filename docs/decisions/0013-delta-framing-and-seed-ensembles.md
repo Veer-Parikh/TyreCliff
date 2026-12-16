@@ -44,5 +44,10 @@ differences −0.020 [−0.023, −0.018], −0.016 [−0.018, −0.013], −0.0
 Absolute framing remains significantly worse (+0.060 to +0.097). Scratch models collapse from
 0.735/1.036 to 0.447/0.444 under delta. Per-seed horizon-1 MAE spread under delta is
 0.012–0.027 s. The headline is now carried by the ensemble and the paired CI, not a single
-seed. The 2026 exam predates this protocol and was not re-run; a delta-framed exam rerun is
-open phase-7 follow-up work.
+seed. The 2026 exam was originally run under the pre-delta protocol; its rerun under this
+protocol is reported below.
+
+The 2026 exam rerun under this protocol (2026-12-16) holds on unseen data and amplifies:
+sequence models beat last value by 0.067–0.080 s MAE (11.2–13.4% relative) with paired CIs
+excluding zero, versus −0.015 to −0.020 s on the frozen 2025 test split; absolute framing
+remains +0.289 to +0.328 worse. See the [exam audit](../audits/2026-12-16-2026-exam.md).
