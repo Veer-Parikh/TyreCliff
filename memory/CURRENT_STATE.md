@@ -30,7 +30,10 @@ calls were positional. The 2026 final exam (phase 7 step 5) then ran under froze
 cancelled), and the result published as measured — last value wins every horizon on the
 untouched season, cliff detection still misses more than it matches, and the wear band that tied
 at h5–15 on 2025 wins narrowly on 2026 ([exam audit](../docs/audits/2026-12-16-2026-exam.md)).
-Phase 7 keeps: calibrated cliff probability.
+Calibrated cliff probability (phase 7 step 2 addendum) closed 2026-12-16 as a measured
+negative: the machinery ships with reliability diagrams, but AUC 0.570 on 2025 and 0.465 on the
+untouched 2026 leave the calibrated probability equal to the base rate
+([audit](../docs/audits/2026-12-16-cliff-probability.md)). No phase-7 items remain open.
 
 - [Frontend runbook](../docs/runbooks/frontend.md) · [ADR 0008](../docs/decisions/0008-static-nextjs-frontend.md)
 - [Step 1 corrections audit](../docs/audits/2026-12-15-step1-corrections.md) · [Phase 7 plan](../docs/plans/phases/phase-7-wear-and-report-card.md)

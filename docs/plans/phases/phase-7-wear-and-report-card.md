@@ -23,10 +23,17 @@ decomposition, [audit](../../audits/2026-12-15-step2-wear-model.md),
 curves were confounded; the same-day identification rebuild — two-way fixed effects, warm-up
 penalties, dirty-air nuisance columns from collected gap data, fuel slope from cell effects —
 produces monotone, interpretable curves and the same tie (test MAE 0.952 vs 0.946, 7 of 11
-horizons on MAE, 0 of 11 on RMSE). The bar is **not met** and was not tuned until met. Open
-work: calibrated cliff probability, tail-aware intervals (coverage 73.9% of a nominal 80%
-band), INTERMEDIATE identification under mixed conditions, multi-seed runs, delta-framed
-sequence retraining.
+horizons on MAE, 0 of 11 on RMSE). The bar is **not met** and
+was not tuned until met. Open work: tail-aware intervals (coverage 73.9% of a nominal 80% band),
+INTERMEDIATE identification under mixed conditions, multi-seed runs, delta-framed sequence
+retraining.
+
+Step 2 addendum 2026-12-16: calibrated cliff probability closed as a measured negative —
+logistic fit with isotonic calibration on validation, AUC 0.570 on the 2025 test and 0.465 on
+the untouched 2026, calibrated Brier equal to (2025) and worse than (2026) the base-rate
+predictor, reliability collapsed onto the base rate. Protocol and numbers:
+[ADR 0012](../../decisions/0012-calibrated-cliff-probability.md) and the
+[audit](../../audits/2026-12-16-cliff-probability.md).
 
 ## 3 · Strategy with gaps, traffic and undercuts
 

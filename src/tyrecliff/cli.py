@@ -46,6 +46,16 @@ def main() -> int:
     report_card.add_argument("--dataset", type=Path, default=Path("data/processed/dataset.json"))
     report_card.add_argument("--output", type=Path, default=Path("artifacts/report-card.json"))
     report_card.add_argument("--wear", type=Path, default=Path("artifacts/wear.json"))
+    cliff_probability = commands.add_parser(
+        "cliff-probability", help="Fit and check the calibrated cliff probability"
+    )
+    cliff_probability.add_argument(
+        "--dataset", type=Path, default=Path("data/processed/dataset.json")
+    )
+    cliff_probability.add_argument(
+        "--output", type=Path, default=Path("artifacts/cliff-probability.json")
+    )
+    cliff_probability.add_argument("--plot", type=Path, default=None)
     recurrent = commands.add_parser("recurrent", help="Train and score scratch RNN and LSTM")
     recurrent.add_argument("--dataset", type=Path, default=Path("data/processed/dataset.json"))
     recurrent.add_argument("--output", type=Path, default=Path("artifacts/recurrent.json"))
@@ -82,6 +92,7 @@ def main() -> int:
         "compare",
         "wear",
         "report-card",
+        "cliff-probability",
         "plot-comparison",
         "frontend-export",
     }:
@@ -128,6 +139,10 @@ def main() -> int:
                     args.output,
                     args.report_card,
                 )
+            elif args.command == "cliff-probability":
+                from tyrecliff.pipeline.cliff_probability import run as cliff_run
+
+                cliff_run(args.dataset, args.output, args.plot)
             else:
                 from tyrecliff.pipeline.comparison_plots import render
 

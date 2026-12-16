@@ -94,6 +94,33 @@ Test split, re-scored on persistent cliffs. The original label counted any two-l
 
 On persistent cliffs every model misses more than it matches (miss rates 72–91%). The two regimes survive the correction: the PyTorch models stay conservative — 195–202 false alarms against 229 events and onset error 0.04–0.08 laps when they fire — while trend extrapolators fire constantly (878–1,961 false alarms) because projected continued degradation crosses the threshold on stable stints. The originally published table, which counted recoverable traffic events as detections, is superseded; see the [correction audit](../docs/audits/2026-12-15-step1-corrections.md).
 
+## Calibrated cliff probability
+
+Phase 7 step 2 closes cliff risk as a calibrated probability rather than a threshold label: for
+each decision window, the probability that a persistent cliff (two-lap 1.0 s slowdown that does
+not return within 0.5 s of the pre-cliff median inside five laps) begins within the next five
+laps. A logistic fit over ten cutoff-time features (history slope and deviation, tyre age, laps
+remaining, track temperature, lap number, compound) trains on the train split and is isotonic
+calibrated on validation; test stays untouched. Protocol: [ADR 0012](../docs/decisions/0012-calibrated-cliff-probability.md),
+measurements: [audit](../docs/audits/2026-12-16-cliff-probability.md).
+
+| Split | n | Positives | Base rate | AUC raw → cal | Brier raw → cal | Base-rate Brier |
+| --- | ---: | ---: | ---: | --- | --- | ---: |
+| 2025 test | 11,802 | 261 | 2.21% | 0.563 → 0.570 | 0.0223 → 0.0216 | 0.0216 |
+| 2026 test | 8,744 | 388 | 4.44% | 0.442 → 0.465 | 0.0447 → 0.0435 | 0.0424 |
+
+Calibration works mechanically — isotonic lowers log loss on both test splits (0.112 → 0.108 and
+0.211 → 0.206) — but carries almost no signal: weak discrimination on 2025, below chance on the
+untouched 2026, and on 2026 a calibrated Brier worse than simply predicting the base rate. The
+reliability diagrams collapse onto the base rate: no window is ever assigned probability ≥ 0.5,
+and the exam's only bin above 10% contains zero observed positives. Under the frozen protocol,
+window-level cliff risk is not learnable from pace-history features; the calibrated answer is
+the base rate, and that is published as-is.
+
+<img src="assets/cliff-reliability-2025.png" alt="Reliability diagram, 2025 test split" width="420">
+
+<img src="assets/cliff-reliability-2026.png" alt="Reliability diagram, 2026 exam split" width="420">
+
 ## Historical strategy replays
 
 Three held-out 2025 cases, frozen in `artifacts/pit-strategy-cases.json` before any replay, selected by structural rules only (test split; 12–30 laps remaining; tyre age 6–15 at the cutoff; exactly one recorded stop remaining; history spanning at most 10 s to reject laps whose caution OpenF1's flag feed missed).
