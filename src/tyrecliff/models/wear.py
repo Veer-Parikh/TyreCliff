@@ -27,24 +27,33 @@ MIN_COMPOUND_LAPS = 500
 RHO_GRID = (0.0, 0.25, 0.5, 0.75, 1.0)
 
 
+_BASIS_CACHE: dict = {}
+
+
 def wear_basis(age, knot_ages: tuple[int, ...] = KNOT_AGES) -> np.ndarray:
     """Piecewise-linear basis: a linear age term plus one hinge per knot.
 
-    Scalar ages return a single row; sequences return one row per age.
+    Scalar ages return a single row; sequences return one row per age. Scalar
+    rows are cached: the evaluation path asks for the same bounded integer ages
+    millions of times and rebuilding the hinge columns dominated its runtime.
     """
     ages = np.asarray(age, dtype=float)
-    scalar = ages.ndim == 0
+    if ages.ndim == 0:
+        key = (knot_ages, float(age))
+        row = _BASIS_CACHE.get(key)
+        if row is None:
+            row = wear_basis([age], knot_ages)[0]
+            _BASIS_CACHE[key] = row
+        return row
     ages = np.atleast_1d(ages)
     columns = [ages]
     columns.extend(np.maximum(ages - knot, 0.0) for knot in knot_ages)
-    basis = np.column_stack(columns)
-    return basis[0] if scalar else basis
+    return np.column_stack(columns)
 
 
 def curve_value(wear_vector, age, knot_ages: tuple[int, ...] = KNOT_AGES) -> float:
     """Scalar piecewise-linear curve value at a single tyre age."""
-    basis = np.atleast_2d(wear_basis(age, knot_ages)).ravel()
-    return float(np.asarray(wear_vector) @ basis)
+    return float(np.asarray(wear_vector) @ wear_basis(age, knot_ages))
 
 
 def curve_slope(

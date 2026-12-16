@@ -1,6 +1,7 @@
 # ADR 0011 · Traffic penalties, clean air and stop-window reporting
 
-- Date: 2026-12-15 · Status: Accepted
+- Date: 2026-12-15 · Status: Accepted; the clean-air window is superseded by
+  [ADR 0015](0015-observed-gap-traffic-and-intermediate-scope.md)
 - Phase: [phase 7 step 3](../plans/phases/phase-7-wear-and-report-card.md), follow-up to [ADR 0010](0010-pit-wall-report-card.md)
 
 ## Context

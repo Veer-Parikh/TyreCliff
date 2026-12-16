@@ -207,6 +207,23 @@ wear 0.918 vs last value 0.907 frozen (a loss), 1.117 vs 1.121 on exam (a narrow
 wear model's contribution is calibrated uncertainty and long-horizon shape, not a better point
 forecast. Protocol: [ADR 0014](../docs/decisions/0014-conformal-wear-intervals-and-detection-calibration.md).
 
+## Traffic model and wear exclusions
+
+Two closures from the position/INTERMEDIATE audit
+([audit](../docs/audits/2026-12-16-position-and-intermediate.md)):
+
+- The replay's clean-air window is gone. Measured: pits cost a median of two positions; after a
+  rival ahead pits, the recorded gap series shows clean air within a median of one lap (20% of
+  events stay dirty for eight or more laps), so the fixed three-lap window granted clean air
+  the data never showed. Penalties now come from the recorded gaps alone; frozen-case
+  recommendations do not move.
+- INTERMEDIATE left the wear decomposition. 81% of inters laps run on a green or drying track;
+  stratified fits show a negative drift in the wet stratum (track evolution dominates wear) and
+  a physical but grip-confounded dry stratum, so no single curve is identifiable. Report-card
+  counts are unchanged (1,814 graded / 717 ungraded): no recorded stop has an INTERMEDIATE
+  decision tyre, so the exclusion removes only the unidentifiable curve; strategy replays carry
+  INTERMEDIATE pace flat.
+
 ## Historical strategy replays
 
 Three held-out 2025 cases, frozen in `artifacts/pit-strategy-cases.json` before any replay, selected by structural rules only (test split; 12–30 laps remaining; tyre age 6–15 at the cutoff; exactly one recorded stop remaining; history spanning at most 10 s to reject laps whose caution OpenF1's flag feed missed).

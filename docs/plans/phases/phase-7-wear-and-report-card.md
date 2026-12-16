@@ -24,7 +24,10 @@ curves were confounded; the same-day identification rebuild — two-way fixed ef
 penalties, dirty-air nuisance columns from collected gap data, fuel slope from cell effects —
 produces monotone, interpretable curves and the same tie (test MAE 0.952 vs 0.946, 7 of 11
 horizons on MAE, 0 of 11 on RMSE). The bar is **not met** and
-was not tuned until met. Open work: INTERMEDIATE identification under mixed conditions.
+was not tuned until met. INTERMEDIATE identification under mixed conditions closed 2026-12-16
+as unidentifiable and excluded from the decomposition (stratified wet/dry fits below,
+[ADR 0015](../../decisions/0015-observed-gap-traffic-and-intermediate-scope.md)); condition-
+stratified curves remain open, blocked on carrying TrackStatus into the prepared dataset.
 
 Step 2 addendum 2026-12-16: calibrated cliff probability closed as a measured negative —
 logistic fit with isotonic calibration on validation, AUC 0.570 on the 2025 test and 0.465 on
@@ -54,15 +57,24 @@ Step 3 status 2026-12-15: gap-to-car-ahead collected for all 70 races
 70,924 rows, 52.4% of laps within 2 s of the car ahead, 32.2% within 1 s). Dirty-air flags
 enter the wear fit as nuisance columns (+0.134 s at <2 s, +0.188 s at <1 s). Second pass
 (ADR 0011): the simulator charges per-lap traffic penalties from the collected gaps on both
-branches and zeroes them for 3 laps after a rival in our traffic pits; stop branches can carry
-a rejoin penalty (default off). Old-tyre carry-forward degrades at the wear-curve slope at
-the decision tyre age in `replay_case` and the report card. Parity fixtures cover traffic and
-rejoin at 1e-9. Report card reports best-stop windows and break-even pit loss: 771 of 1,308
-stop-recommended grades pick an interior stop (median window 5 laps); median break-even
-49.5 s where stopping is recommended. The three frozen cases recommend stay-out (break-even
-17.4 / −6.1 / 8.5 s vs the 20–26 s grid): their recorded calls were positional. Undercut and
-position effects remain open here; they are not representable in a single-driver time
-counterfactual.
+branches; stop branches can carry a rejoin penalty (default off). Old-tyre carry-forward
+degrades at the wear-curve slope at the decision tyre age in `replay_case` and the report
+card. Parity fixtures cover traffic and rejoin at 1e-9. Report card reports best-stop windows
+and break-even pit loss: 771 of 1,308 stop-recommended grades pick an interior stop (median
+window 5 laps); median break-even 49.5 s where stopping is recommended. The three frozen cases
+recommend stay-out (break-even 17.4 / −6.1 / 8.5 s vs the 20–26 s grid): their recorded calls
+were positional.
+
+Step 3 closure 2026-12-16: the ADR 0011 clean-air override (penalties zeroed for 3 laps after a
+rival's pit) is removed — measured, the recorded gap series shows clean air within a median of
+one lap after a rival's pit and stays dirty ≥8 laps in 20% of events, so the window granted
+clean air the data never showed. Penalties now come from the gaps alone; frozen-case
+recommendations do not move. Position effects measured: pits cost a median of two positions
+(n = 2,807); rejoin gaps ≈ 18–20 s put rejoining cars in clean air by construction, so
+`rejoin_penalty_seconds` stays 0. Undercut and position exchange with rivals remain outside a
+single-driver counterfactual; the measured statistics are the evidence a multi-driver replay
+would build on ([ADR 0015](../../decisions/0015-observed-gap-traffic-and-intermediate-scope.md),
+[audit](../../audits/2026-12-16-position-and-intermediate.md)).
 
 Done when: replays pick sensible stop windows, not the first feasible lap, and the break-even
 sensitivity is computed against measured rather than assumed fresh-tyre gain.
@@ -83,6 +95,12 @@ assumptions of [ADR 0010](../../decisions/0010-pit-wall-report-card.md); the sid
 worst-first, flag-coloured verdicts, assumptions on the page. Headline: optimal-call share 0.7%,
 median time lost 5.7 s — the one-stop model rarely endorses the recorded calls, and the page says
 the grade is conditional on ignoring undercuts, position and neutralizations.
+
+Step 4 addendum 2026-12-16: after the measured fresh-gain correction and observed-gap traffic
+([ADR 0015](../../decisions/0015-observed-gap-traffic-and-intermediate-scope.md)) the optimal-
+call share is 2.3% (42 of 1,814) and median time lost 1.76 s. The INTERMEDIATE exclusion leaves
+the counts unchanged (1,814 graded / 717 ungraded): no recorded 2023–25 stop has an
+INTERMEDIATE decision tyre, so the exclusion removes only the unidentifiable curve.
 
 ## 5 · The 2026 final exam
 

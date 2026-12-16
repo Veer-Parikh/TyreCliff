@@ -8,11 +8,7 @@ from pathlib import Path
 from tyrecliff.models.baselines import linear_trend
 from tyrecliff.models.wear import curve_slope
 from tyrecliff.strategy.simulator import FreshTyre, Replay, simulate
-from tyrecliff.strategy.traffic import (
-    gap_map,
-    rival_pits_by_race,
-    traffic_series,
-)
+from tyrecliff.strategy.traffic import gap_map, traffic_series
 
 logger = logging.getLogger(__name__)
 
@@ -65,10 +61,8 @@ def replay_case(
     traffic = None
     if races_dir is not None and wear is not None:
         gaps = gap_map(Path(races_dir), case["race_id"])
-        pits = rival_pits_by_race(dataset["laps"]).get(case["race_id"], {})
         traffic = traffic_series(
             gaps,
-            pits,
             case["driver"],
             cutoff + 1,
             case["scheduled_laps"],

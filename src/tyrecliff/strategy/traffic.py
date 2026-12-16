@@ -1,4 +1,4 @@
-"""Recorded gap-to-ahead penalties and clean-air windows for strategy replay."""
+"""Recorded gap-to-ahead penalties for strategy replay and report cards."""
 
 import csv
 import io
@@ -8,7 +8,6 @@ from zipfile import ZipFile
 
 DIRTY_GAP_SECONDS = 2.0
 CLOSE_GAP_SECONDS = 1.0
-CLEAN_AIR_WINDOW = 3
 
 
 def gap_map(raw_dir: Path, race_id: str) -> dict:
@@ -38,46 +37,21 @@ def lap_penalty(
     return (dirty if gap < DIRTY_GAP_SECONDS else 0.0) + (close if gap < CLOSE_GAP_SECONDS else 0.0)
 
 
-def rival_pits_by_race(laps: Sequence[dict]) -> dict:
-    """Race -> lap -> drivers pitting in that lap, for clean-air detection."""
-    events: dict = {}
-    for lap in laps:
-        if "pit_in" in lap["exclusions"]:
-            events.setdefault(lap["race_id"], {}).setdefault(lap["number"], set()).add(
-                lap["driver"]
-            )
-    return events
-
-
-def clean_air_laps(
-    pits: Mapping,
-    driver: str,
-    gaps: Mapping,
-    window: int = CLEAN_AIR_WINDOW,
-) -> set:
-    """Laps without penalty after a rival in our traffic pits (we emerge ahead)."""
-    clean = set()
-    for lap, drivers in pits.items():
-        if driver in drivers:
-            continue
-        gap = gaps.get((driver, lap))
-        if gap is not None and gap < DIRTY_GAP_SECONDS:
-            clean.update(range(lap + 1, lap + 1 + window))
-    return clean
-
-
 def traffic_series(
     gaps: Mapping,
-    pits: Mapping,
     driver: str,
     first_lap: int,
     last_lap: int,
     coefficients: Sequence[float],
-    window: int = CLEAN_AIR_WINDOW,
 ) -> tuple:
-    """Per-lap dirty-air penalty over [first_lap, last_lap], zero in clean air."""
-    clean = clean_air_laps(pits, driver, gaps, window)
+    """Per-lap dirty-air penalty over [first_lap, last_lap] from recorded gaps.
+
+    Clean air is whatever the recorded gap series shows. After a rival ahead
+    pits, the gap to the next car ahead is observed directly, so no optimistic
+    window is applied: the measured residual dirty-air window after a rival pit
+    is a median of one lap (40% of events clean immediately, 20% still dirty
+    after eight), not the three laps the fixed window granted.
+    """
     return tuple(
-        0.0 if lap in clean else lap_penalty(gaps, driver, lap, coefficients)
-        for lap in range(first_lap, last_lap + 1)
+        lap_penalty(gaps, driver, lap, coefficients) for lap in range(first_lap, last_lap + 1)
     )

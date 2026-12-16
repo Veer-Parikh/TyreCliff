@@ -36,6 +36,11 @@ from tyrecliff.strategy.traffic import gap_map
 
 logger = logging.getLogger(__name__)
 HORIZONS = 15
+# INTERMEDIATE is not identifiable under mixed conditions: the wet stratum's lap-time
+# trend is negative (track evolution dominates wear) and the dry stratum mixes
+# drying-track grip evolution with wear, so a single curve absorbs a +10 s condition
+# offset. Excluded until condition-aware fields exist; see docs/audits/2026-12-16.
+EXCLUDED_COMPOUNDS = frozenset({"INTERMEDIATE"})
 Z80 = 1.2816
 Z95 = 1.9600
 CURVE_SD_AGE = 20
@@ -213,6 +218,7 @@ def evaluate(
                 **_traffic_flags(gap_maps.get(cell[0], {}), lap["driver"], lap["number"]),
             }
             for lap in laps
+            if lap["compound"] not in EXCLUDED_COMPOUNDS
         ]
         for cell, laps in by_cell.items()
     }

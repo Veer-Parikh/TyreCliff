@@ -11,18 +11,21 @@ design tied last value at 5–15 laps but its curves were confounded; the identi
 (two-way fixed effects, warm-up penalties, dirty-air nuisance columns from collected OpenF1 gap
 data, fuel slope from cell effects) produced monotone physical curves and the same tie — test
 MAE 0.952 s vs 0.946 s for last value (7 of 11 horizons), RMSE worse at every horizon — so
-the review's done-criterion is **not met** and was not tuned until met. The [step-2 audit](../docs/audits/2026-12-15-step2-wear-model.md)
 carries the curves, intervals and diagnosis; step 3 (gaps, traffic, old-tyre degradation) is
-recorded in the [step-3 audit](../docs/audits/2026-12-15-step3-traffic.md) with its own open
-work (undercut and position effects for genuine stop windows).
+recorded in the [step-3 audit](../docs/audits/2026-12-15-step3-traffic.md) and closed on
+2026-12-16 by the position measurements and the observed-gap traffic model
+([ADR 0015](../docs/decisions/0015-observed-gap-traffic-and-intermediate-scope.md)): the
+clean-air override is gone and undercut/position exchange stays outside the single-driver
+counterfactual with the measured statistics on record.
 
 
 Step 4 (pit-wall report card) is complete and is now the site home: `tyrecliff report-card`
 grades 1,814 of 2,531 recorded stops at a decision cutoff three laps before each call under
 [ADR 0010](../docs/decisions/0010-pit-wall-report-card.md). After the step-3 second pass
-([ADR 0011](../docs/decisions/0011-traffic-and-window-reporting.md): per-lap traffic penalties
-from collected gaps with a clean-air window, curve-slope old-tyre carry, best-stop windows and
-break-even pit loss) the optimal-call share is 2.2%, median time lost 1.8 s, and 771 of 1,308
+([ADR 0011](../docs/decisions/0011-traffic-and-window-reporting.md), amended by
+[ADR 0015](../docs/decisions/0015-observed-gap-traffic-and-intermediate-scope.md): per-lap
+traffic penalties from collected gaps, curve-slope old-tyre carry, best-stop windows and
+break-even pit loss) the optimal-call share is 2.3%, median time lost 1.76 s, and 771 of 1,308
 stop-recommended grades pick an interior stop (median window 5 laps). The three frozen cases
 recommend stay-out (break-even 17.4 / −6.1 / 8.5 s against the 20–26 s grid): their recorded
 calls were positional. The 2026 final exam (phase 7 step 5) then ran under frozen commit
@@ -35,12 +38,18 @@ The cliff-risk model is now a shallow capped GBM: AUC 0.685 on 2025 and 0.650 on
 probabilities stay base-rate close and thresholded detection plateaus at F1 ≤ 0.19 under every
 detector tried ([ADR 0014](../decisions/0014-conformal-wear-intervals-and-detection-calibration.md),
 [audit](../docs/audits/2026-12-16-conformal-and-detection.md)). Conformal wear intervals
-restore nominal coverage on the frozen test split (81.2%/95.3% vs 73.9%/86.1% for the band) and
-improve the exam split without reaching nominal. Open after phase 7: INTERMEDIATE identification
-under mixed conditions, undercut/position effects in replay, and a LICENSE file.
+restore nominal coverage on the frozen test split (81.8%/95.4% vs 74.1%/86.6% for the band after
+the INTERMEDIATE exclusion) and improve the exam split (72.8%/91.1%) without reaching nominal.
+INTERMEDIATE is excluded from the decomposition as unidentifiable under mixed conditions and
+undercut/position effects are closed as measured-and-out-of-scope for the single-driver
+counterfactual ([ADR 0015](../docs/decisions/0015-observed-gap-traffic-and-intermediate-scope.md),
+[audit](../docs/audits/2026-12-16-position-and-intermediate.md)); open after phase 7:
+condition-stratified wear curves (blocked on carrying TrackStatus into the prepared dataset)
+and a LICENSE file.
 
 - [Frontend runbook](../docs/runbooks/frontend.md) · [ADR 0008](../docs/decisions/0008-static-nextjs-frontend.md)
 - [Step 1 corrections audit](../docs/audits/2026-12-15-step1-corrections.md) · [Phase 7 plan](../docs/plans/phases/phase-7-wear-and-report-card.md)
+- [Position and INTERMEDIATE audit](../docs/audits/2026-12-16-position-and-intermediate.md) · [ADR 0015](../docs/decisions/0015-observed-gap-traffic-and-intermediate-scope.md)
 - [Historical strategy audit](../docs/audits/2026-12-14-historical-strategy.md)
 - [OpenF1 adapter and collection](../docs/audits/2026-12-14-openf1-collection.md)
 - [Phase 6 fixture replay verification](../docs/audits/2026-12-14-pit-strategy.md)

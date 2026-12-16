@@ -14,6 +14,7 @@
 - [ADR 0012 · Calibrated cliff probability](0012-calibrated-cliff-probability.md)
 - [ADR 0013 · Delta framing, validation-selected epochs and seed ensembles](0013-delta-framing-and-seed-ensembles.md)
 - [ADR 0014 · Conformal wear intervals, multi-seed bagging and detection calibration](0014-conformal-wear-intervals-and-detection-calibration.md)
+- [ADR 0015 · Observed-gap traffic penalties and INTERMEDIATE scope](0015-observed-gap-traffic-and-intermediate-scope.md)
 - [Open decisions](open-decisions.md)
 
 For each ADR record its date, status, context, selected approach and consequences. If superseded, link the replacement from both records.

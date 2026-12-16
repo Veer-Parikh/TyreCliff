@@ -20,7 +20,7 @@ from tyrecliff.core.artifacts import atomic_write, json_text
 from tyrecliff.models.baselines import linear_trend
 from tyrecliff.models.wear import curve_slope, curve_value
 from tyrecliff.strategy.simulator import FreshTyre, simulate
-from tyrecliff.strategy.traffic import gap_map, rival_pits_by_race, traffic_series
+from tyrecliff.strategy.traffic import gap_map, traffic_series
 
 logger = logging.getLogger(__name__)
 HORIZON = 3
@@ -95,7 +95,6 @@ def grade(
     degradations = wear_degradations(wear)
     knots = tuple(wear["weights"]["knot_ages"])
     traffic_coeff = wear["weights"]["traffic"]
-    pits_by_race = rival_pits_by_race(laps)
     gap_cache: dict = {}
     traffic_cache: dict = {}
 
@@ -106,7 +105,6 @@ def grade(
         if key not in traffic_cache:
             traffic_cache[key] = traffic_series(
                 gap_cache[race],
-                pits_by_race.get(race, {}),
                 driver,
                 1,
                 scheduled[race],
