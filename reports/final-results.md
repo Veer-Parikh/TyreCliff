@@ -19,72 +19,94 @@ The forecast is made at the end of an observed lap. The input consists of five c
 
 ## Paired forecast accuracy
 
-Test split, weighted over compounds and horizons, 45,098 paired windows per model:
+Test split, pooled over compounds and horizons (90,196 window-horizon pairs per model).
+Absolute column: pace-offset framing, three-seed ensemble, each seed's weights at its best
+validation epoch. Delta column: the same protocol regressing lap times against the last
+observed lap (ADR 0013). Last value is framing-invariant.
 
-| Forecaster | Validation MAE (s) | Validation RMSE (s) | Test MAE (s) | Test RMSE (s) |
-| --- | ---: | ---: | ---: | ---: |
-| Last value | 0.529 | 1.491 | **0.441** | **1.068** |
-| Linear trend | 1.167 | 4.157 | 1.360 | 5.077 |
-| Gradient boosting | 0.799 | 1.549 | 0.757 | 1.494 |
-| Scratch RNN | 0.823 | 1.551 | 0.735 | 1.398 |
-| Scratch LSTM | 1.107 | 2.061 | 1.036 | 1.837 |
-| PyTorch GRU | 0.594 | 1.164 | 0.483 | 1.089 |
-| PyTorch LSTM | **0.580** | **1.119** | 0.498 | 1.141 |
-| Temporal Transformer | 0.587 | 1.187 | 0.553 | 1.327 |
+| Forecaster | Absolute MAE | Absolute RMSE | Delta MAE | Delta RMSE | Delta Δ MAE vs last value [95% CI] |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Last value | 0.441 | 0.930 | 0.441 | 0.930 | — |
+| Linear trend | 1.360 | 4.087 | 1.360 | 4.087 | — |
+| Gradient boosting | 0.757 | 1.324 | 0.436 | 0.906 | — |
+| Scratch RNN | 0.735 | 1.251 | 0.447 | 0.937 | — |
+| Scratch LSTM | 1.036 | 1.651 | 0.444 | 0.933 | — |
+| PyTorch GRU | 0.502 | 0.967 | 0.426 | 0.888 | −0.015 [−0.018, −0.012] |
+| PyTorch LSTM | 0.502 | 0.979 | 0.425 | 0.890 | −0.016 [−0.018, −0.013] |
+| Temporal Transformer | 0.538 | 1.003 | 0.421 | 0.869 | −0.020 [−0.023, −0.018] |
 
-Last value leads test MAE and RMSE; the PyTorch LSTM owns validation RMSE (1.119 s vs 1.491 s) but does not hold that edge on test (1.141 s vs 1.068 s). Linear trend is worst everywhere: extrapolating a five-lap slope amplifies noise, and its error grows with the horizon (test RMSE 3.11 → 4.93 → 6.79 s across horizons 1–3). The PyTorch models are the consistent runners-up (test MAE 0.48–0.55 s). By compound, INTERMEDIATE is hardest for every model (last-value MAE 0.783 s; linear trend RMSE 11.42 s). Errors grow monotonically with horizon for all models.
+Under absolute framing every learned model loses to last value (paired differences +0.060 to
++0.097 with CIs excluding zero); under delta framing all three sequence models win
+significantly, the transformer by 4.5% (0.421 vs 0.441). Delta framing also collapses the
+scratch models' errors (RNN 0.735 → 0.447, LSTM 1.036 → 0.444): removing the stale 2023-fitted
+pace level removes most of their disadvantage. Seed spread under delta is 0.012–0.027 s on
+horizon-1 MAE (transformer 0.083 s under absolute framing), so the ensemble and the paired CI,
+not any single seed, carry the headline. Linear trend is framing-invariant and worst
+everywhere: extrapolating a five-lap slope amplifies noise. Errors grow monotonically with
+horizon for all models.
 
-**Framing check (2026-12-15).** The table above is absolute-pace framing: boosting and every sequence model fit against a pace offset fitted on 2023 laps and reused unchanged for 2024–25, while last value predicts absolute seconds. Re-framing boosting to predict the delta from the last observed lap removes the stale level and reverses the headline: delta boosting scores test MAE 0.436 s / RMSE 1.048 s and validation 0.508 s / 1.423 s, beating last value (0.441 / 1.068 and 0.529 / 1.491) on both splits. "Last value beats every model" was an artefact of the offset target, not a property of the learners; the sequence models have not been retrained under the delta framing yet (phase 7).
+**Framing check (2026-12-15, extended 2026-12-16).** The 2026-12-15 correction showed delta
+framing reversing the boosting headline; this run extends it to the sequence models under the
+frozen protocol (validation-selected epochs, three-seed ensemble) and confirms the reversal is
+not a boosting artefact: every sequence model now beats last value with a paired CI excluding
+zero. The 2026 exam was run under the pre-delta frozen protocol and is not re-run here.
 
 ## Short versus long stints
 
-The bucket boundary is the validation median stint length, 28 laps, fixed from validation coverage before computing test bucket errors. Test split, weighted MAE/RMSE:
+The bucket boundary is the validation median stint length, 28 laps, fixed from validation
+coverage before computing test bucket errors. Delta framing, three-seed ensemble, test split:
 
 | Forecaster | Short (≤28 laps) MAE | Short RMSE | Long (>28) MAE | Long RMSE |
 | --- | ---: | ---: | ---: | ---: |
-| Last value | **0.413** | **1.225** | **0.465** | **0.919** |
+| Last value | 0.413 | 1.225 | 0.465 | 0.919 |
 | Linear trend | 1.749 | 6.463 | 1.041 | 3.557 |
-| Gradient boosting | 0.690 | 1.610 | 0.812 | 1.391 |
-| Scratch RNN | 0.668 | 1.527 | 0.791 | 1.284 |
-| Scratch LSTM | 0.939 | 1.897 | 1.116 | 1.786 |
-| PyTorch GRU | 0.447 | 1.259 | 0.513 | 0.927 |
-| PyTorch LSTM | 0.463 | 1.331 | 0.526 | 0.959 |
-| Temporal Transformer | 0.534 | 1.600 | 0.569 | 1.050 |
+| Gradient boosting | 0.416 | 1.232 | 0.453 | 0.869 |
+| Scratch RNN | 0.417 | 1.228 | 0.471 | 0.930 |
+| Scratch LSTM | 0.413 | 1.225 | 0.469 | 0.925 |
+| PyTorch GRU | 0.400 | 1.210 | 0.448 | 0.859 |
+| PyTorch LSTM | 0.396 | 1.207 | 0.450 | 0.867 |
+| Temporal Transformer | **0.393** | **1.201** | **0.444** | **0.827** |
 
-Last value wins both buckets; the PyTorch models are close behind. Every model is more accurate on long stints than short ones (last value RMSE 0.919 s vs 1.225 s): short-stint windows sit nearer stint transitions and the cutoff noise dominates. Linear trend degrades most on short stints, where a five-lap slope is the noisiest estimate of the underlying trend.
+Under delta framing all three sequence models beat last value in both buckets, and the
+long-stint advantage persists for every model (last value RMSE 0.919 s vs 1.225 s): short-stint
+windows sit nearer stint transitions and cutoff noise dominates. Linear trend degrades most on
+short stints, where a five-lap slope is the noisiest estimate of the underlying trend.
 
 ## Ablations and gradients
 
-Validation RMSE at the final epoch (20), no early stopping; variants apply to the sequence
-models only. The base row is the single frozen fit (seed 42); variants are means over three
-seeds (42–44) with seed spreads up to 0.13 s, so differences below 0.1 s are within seed noise.
-This table supersedes the single-seed version published on 2026-12-15.
+Validation RMSE at the final epoch (20); each seed's reported weights come from its best
+validation epoch (selection never touches the test split); variants apply to the sequence
+models only and are means over three seeds (42–44). Differences below 0.1 s are within seed
+noise. This table supersedes both the single-seed and the no-selection versions.
 
 | Variant | PyTorch GRU | PyTorch LSTM | Temporal Transformer |
 | --- | ---: | ---: | ---: |
-| Base (history 5, width 16) | 1.164 | **1.118** | 1.187 |
+| Base (history 5, width 16) | 1.239 | **1.122** | 1.205 |
 | Shorter history (2–3 laps) | 1.421 | 1.408 | 1.322 |
 | Narrower hidden (8) | 1.368 | 1.363 | 1.236 |
 | Fuel proxy channel | 1.470 | 1.659 | 1.281 |
 | Track temperature channel | 1.349 | 1.263 | **1.169** |
 
-History length and width degrade every model beyond seed noise (+0.14 to +0.54 s), and the fuel
-proxy hurts the recurrent models (GRU +0.31, LSTM +0.54) while leaving the transformer within
-noise (+0.09): the residual history already carries what the proxy would add. Track temperature
-is where multi-seed changes the verdict: the single-seed run showed it helping the transformer
-(1.187 → 1.124), but across three seeds the effect is −0.018 s on the transformer — within
-noise — against +0.15 to +0.19 s on the recurrent models. No covariate channel earns its place
-at this width and epoch budget.
+Shorter history degrades every model (+0.12 to +0.29 s). Narrower hidden costs the recurrent
+models (+0.13, +0.24) but leaves the transformer within noise (+0.03). The fuel proxy hurts the
+recurrent models (GRU +0.23, LSTM +0.54) while leaving the transformer within noise (+0.08):
+the residual history already carries what the proxy would add. Track temperature stays within
+noise for the transformer (−0.04 s) and costly for the recurrent models (+0.11, +0.14 s); no
+covariate channel earns its place at this width and epoch budget.
 
-Input gradients on the longest validation stints (78 laps, 330 windows), mean |∂ŷ₁/∂input| per lap offset from −4 to 0:
+Input gradients on the longest validation stints (78 laps, 330 windows), mean |∂ŷ₁/∂input| per
+lap offset from −4 to 0, from the seed-42 best-epoch weights:
 
 | Model | −4 | −3 | −2 | −1 | 0 (most recent) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| PyTorch GRU | 0.012 | 0.020 | 0.041 | 0.111 | 1.051 |
-| PyTorch LSTM | 0.023 | 0.038 | 0.055 | 0.069 | 0.939 |
-| Temporal Transformer | 0.016 | 0.045 | 0.088 | 0.135 | 0.795 |
+| PyTorch GRU | 0.012 | 0.021 | 0.039 | 0.105 | 1.013 |
+| PyTorch LSTM | 0.020 | 0.036 | 0.056 | 0.068 | 0.906 |
+| Temporal Transformer | 0.027 | 0.036 | 0.064 | 0.089 | 0.820 |
 
-Roughly 80–90% of the next-lap sensitivity sits on the most recent lap for every model. That recency dominance is the mechanism behind last value's MAE lead: the sequence models spend capacity re-learning what one number already provides.
+Roughly 79–85% of the next-lap sensitivity sits on the most recent lap for every model. That
+recency dominance is the mechanism behind the framing sensitivity: under absolute framing the
+sequence models spend capacity re-learning the stale pace level that delta framing removes,
+while last value never needed to learn it.
 
 ## Cliff detection
 

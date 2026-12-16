@@ -115,7 +115,8 @@ def test_sequence_comparison_pairs_every_model_on_the_same_windows(tmp_path: Pat
     result = run(dataset_path, baselines_path, scratch_path, output_path, epochs=1, ablations=True)
 
     assert result["split_id"] == dataset["split_id"]
-    assert len(result["curves"]) == 3
+    # Three sequence models fit on three seeds, one epoch each.
+    assert len(result["curves"]) == 9
     # Three models × four variants × three seeds, one epoch each.
     assert len(result["ablation_curves"]) == 36
     assert {row["seed"] for row in result["ablation_curves"]} == {42, 43, 44}

@@ -12,6 +12,7 @@
 - [ADR 0010 · Pit-wall report card grading protocol](0010-pit-wall-report-card.md)
 - [ADR 0011 · Traffic penalties, clean air and stop-window reporting](0011-traffic-and-window-reporting.md)
 - [ADR 0012 · Calibrated cliff probability](0012-calibrated-cliff-probability.md)
+- [ADR 0013 · Delta framing, validation-selected epochs and seed ensembles](0013-delta-framing-and-seed-ensembles.md)
 - [Open decisions](open-decisions.md)
 
 For each ADR record its date, status, context, selected approach and consequences. If superseded, link the replacement from both records.

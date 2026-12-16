@@ -16,16 +16,32 @@ logger = logging.getLogger(__name__)
 SETTINGS = {"seed": 42, "hidden_size": 16, "batch_size": 128, "learning_rate": 0.01}
 
 
-def train(dataset_path: Path, output_path: Path, epochs: int) -> dict:
+def train(
+    dataset_path: Path, output_path: Path, epochs: int, target_mode: str = "pace_offset"
+) -> dict:
     if epochs < 1:
         raise ValueError("Epoch count must be positive")
+    if target_mode not in ("pace_offset", "delta"):
+        raise ValueError("Target mode must be pace_offset or delta")
     dataset = json.loads(dataset_path.read_text(encoding="utf-8"))
     if dataset["schema_version"] != 1:
         raise ValueError("Unsupported prepared schema")
     validate_windows(dataset)
     windows = [window for window in dataset["windows"] if window["target_seconds"]]
-    inputs = np.array([window["history_residuals"] for window in windows], dtype=float)
-    offsets = np.array([window["pace_offset"] for window in windows], dtype=float)
+    # Delta framing regresses lap times against the last observed lap, mirroring
+    # baseline --target-mode delta; the offset carries the level back at scoring.
+    if target_mode == "delta":
+        inputs = np.array(
+            [
+                [seconds - window["history_seconds"][-1] for seconds in window["history_seconds"]]
+                for window in windows
+            ],
+            dtype=float,
+        )
+        offsets = np.array([window["history_seconds"][-1] for window in windows], dtype=float)
+    else:
+        inputs = np.array([window["history_residuals"] for window in windows], dtype=float)
+        offsets = np.array([window["pace_offset"] for window in windows], dtype=float)
     partitions = np.array([window["split"] for window in windows])
     training = np.flatnonzero(partitions == "train")
     validation = np.flatnonzero(partitions == "validation")
@@ -123,7 +139,12 @@ def train(dataset_path: Path, output_path: Path, epochs: int) -> dict:
         "dataset_id": dataset["dataset_id"],
         "split_id": dataset["split_id"],
         "numpy_version": version("numpy"),
-        "settings": {**SETTINGS, "epochs": epochs, "input": "history_residuals"},
+        "settings": {
+            **SETTINGS,
+            "epochs": epochs,
+            "input": "history_residuals",
+            "target_mode": target_mode,
+        },
         "normalization": {"center": center, "scale": scale},
         "curves": curves,
         "predictions": predictions,

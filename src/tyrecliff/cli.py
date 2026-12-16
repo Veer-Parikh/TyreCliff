@@ -60,6 +60,7 @@ def main() -> int:
     recurrent.add_argument("--dataset", type=Path, default=Path("data/processed/dataset.json"))
     recurrent.add_argument("--output", type=Path, default=Path("artifacts/recurrent.json"))
     recurrent.add_argument("--epochs", type=int, default=20)
+    recurrent.add_argument("--target-mode", choices=("pace_offset", "delta"), default="pace_offset")
     comparison = commands.add_parser(
         "compare", help="Score PyTorch and existing forecasts together"
     )
@@ -69,6 +70,9 @@ def main() -> int:
     comparison.add_argument("--output", type=Path, default=Path("artifacts/comparison.json"))
     comparison.add_argument("--epochs", type=int, default=20)
     comparison.add_argument("--ablations", action="store_true")
+    comparison.add_argument(
+        "--target-mode", choices=("pace_offset", "delta"), default="pace_offset"
+    )
     plots = commands.add_parser("plot-comparison", help="Render plots from saved Phase 5 results")
     plots.add_argument("--comparison", type=Path, default=Path("artifacts/comparison.json"))
     plots.add_argument("--output-dir", type=Path, default=Path("artifacts/comparison-plots"))
@@ -116,7 +120,7 @@ def main() -> int:
             elif args.command == "recurrent":
                 from tyrecliff.pipeline.recurrent import train
 
-                train(args.dataset, args.output, args.epochs)
+                train(args.dataset, args.output, args.epochs, target_mode=args.target_mode)
             elif args.command == "compare":
                 from tyrecliff.pipeline.comparison import run
 
@@ -127,6 +131,7 @@ def main() -> int:
                     args.output,
                     args.epochs,
                     ablations=args.ablations,
+                    target_mode=args.target_mode,
                 )
             elif args.command == "frontend-export":
                 from tyrecliff.pipeline.export import export

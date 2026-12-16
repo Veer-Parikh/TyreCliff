@@ -34,7 +34,10 @@ def _read_predictions(path: Path, dataset: dict) -> list[dict]:
 
 
 def _fit(name, inputs, targets, observed, training, validation, width, epochs, scale, seed):
+    """Fit one seed; the returned model carries the best-validation-epoch weights."""
     curves = []
+    best_state = None
+    best_rmse = math.inf
     with torch.random.fork_rng(devices=[]):
         torch.random.default_generator.manual_seed(seed)
         model = SequenceForecaster(
@@ -57,11 +60,34 @@ def _fit(name, inputs, targets, observed, training, validation, width, epochs, s
                 rmse = error.square().mean().sqrt().item() * scale
             if not math.isfinite(rmse):
                 raise ValueError(f"Nonfinite validation error from {name} at epoch {epoch}")
+            if rmse < best_rmse:
+                best_rmse = rmse
+                best_state = {key: value.clone() for key, value in model.state_dict().items()}
             curves.append(
                 {"model": name, "epoch": epoch, "validation_rmse_seconds": rmse, "seed": seed}
             )
             logger.info("sequence_epoch model=%s epoch=%s validation_rmse=%s", name, epoch, rmse)
+    if best_state is not None:
+        model.load_state_dict(best_state)
     return model, curves
+
+
+def _seed_errors(indices, windows, forecasts, horizon):
+    """Per-horizon test-split MAE/RMSE of one seed's forecasts, in seconds."""
+    out = {}
+    for lead in range(1, horizon + 1):
+        rows = [
+            (float(windows[i]["target_seconds"][lead - 1]), float(forecasts[pos, lead - 1]))
+            for pos, i in enumerate(indices)
+            if windows[i]["split"] == "test" and len(windows[i]["target_seconds"]) >= lead
+        ]
+        if not rows:
+            continue
+        errors = [predicted - actual for actual, predicted in rows]
+        mae = sum(abs(error) for error in errors) / len(errors)
+        rmse = math.sqrt(sum(error * error for error in errors) / len(errors))
+        out[str(lead)] = {"mae": round(mae, 4), "rmse": round(rmse, 4), "n": len(rows)}
+    return out
 
 
 def run(
@@ -72,9 +98,12 @@ def run(
     epochs: int,
     *,
     ablations: bool = False,
+    target_mode: str = "pace_offset",
 ) -> dict:
     if epochs < 1:
         raise ValueError("Epoch count must be positive")
+    if target_mode not in ("pace_offset", "delta"):
+        raise ValueError("Target mode must be pace_offset or delta")
     dataset = json.loads(dataset_path.read_text(encoding="utf-8"))
     if dataset["schema_version"] != 1:
         raise ValueError("Unsupported prepared schema")
@@ -88,11 +117,23 @@ def run(
     validation = torch.tensor([w["split"] == "validation" for w in windows], dtype=torch.bool)
     if not train.any() or not validation.any() or not (~(train | validation)).any():
         raise ValueError("Labeled windows are required in all three partitions")
-    history = torch.tensor([w["history_residuals"] for w in windows], dtype=torch.float64)
+    if target_mode == "delta":
+        history = torch.tensor(
+            [
+                [seconds - window["history_seconds"][-1] for seconds in window["history_seconds"]]
+                for window in windows
+            ],
+            dtype=torch.float64,
+        )
+        offsets = torch.tensor(
+            [window["history_seconds"][-1] for window in windows], dtype=torch.float64
+        )
+    else:
+        history = torch.tensor([w["history_residuals"] for w in windows], dtype=torch.float64)
+        offsets = torch.tensor([w["pace_offset"] for w in windows], dtype=torch.float64)
     center = history[train].mean().item()
     scale = history[train].std(correction=0).item() or 1.0
     inputs = ((history - center) / scale).unsqueeze(-1).float()
-    offsets = torch.tensor([w["pace_offset"] for w in windows], dtype=torch.float64)
     horizon = dataset["settings"]["horizon"]
     targets = torch.zeros((len(windows), horizon))
     observed = torch.zeros_like(targets, dtype=torch.bool)
@@ -132,36 +173,52 @@ def run(
             (name, torch.cat((inputs, channel), dim=-1), WIDTH)
             for name, channel in covariates.items()
         )
+    per_seed_errors: dict = {}
     for name in MODELS:
-        model, curve = _fit(
-            name, inputs, targets, observed, training, validation, WIDTH, epochs, scale, SEED
-        )
-        fitted[name] = model
-        curves.extend(curve)
-        with torch.no_grad():
-            for batch in scoring.split(BATCH_SIZE):
-                forecasts = model(inputs[batch]).double() * scale + center + offsets[batch, None]
-                for index, forecast in zip(batch.tolist(), forecasts.tolist(), strict=True):
-                    window = windows[index]
-                    for lead, actual in enumerate(window["target_seconds"], start=1):
-                        predictions.append(
-                            {
-                                **{
-                                    key: window[key]
-                                    for key in (
-                                        "race_id",
-                                        "driver",
-                                        "cutoff_lap",
-                                        "split",
-                                        "compound",
-                                    )
-                                },
-                                "model": name,
-                                "horizon": lead,
-                                "actual_seconds": actual,
-                                "predicted_seconds": forecast[lead - 1],
-                            }
-                        )
+        ensemble_forecasts = None
+        for seed in SEEDS:
+            model, curve = _fit(
+                name, inputs, targets, observed, training, validation, WIDTH, epochs, scale, seed
+            )
+            curves.extend(curve)
+            if seed == SEEDS[0]:
+                fitted[name] = model
+            with torch.no_grad():
+                forecasts = torch.cat(
+                    [
+                        model(inputs[batch]).double() * scale + center + offsets[batch, None]
+                        for batch in scoring.split(BATCH_SIZE)
+                    ]
+                )
+            ensemble_forecasts = (
+                forecasts if ensemble_forecasts is None else ensemble_forecasts + forecasts
+            )
+            per_seed_errors[f"{name}:{seed}"] = _seed_errors(
+                scoring.tolist(), windows, forecasts, horizon
+            )
+        ensemble_forecasts = ensemble_forecasts / len(SEEDS)
+        for index, forecast in zip(scoring.tolist(), ensemble_forecasts.tolist(), strict=True):
+            window = windows[index]
+            for lead, actual in enumerate(window["target_seconds"], start=1):
+                predictions.append(
+                    {
+                        **{
+                            key: window[key]
+                            for key in (
+                                "race_id",
+                                "driver",
+                                "cutoff_lap",
+                                "split",
+                                "compound",
+                            )
+                        },
+                        "model": name,
+                        "horizon": lead,
+                        "actual_seconds": actual,
+                        "predicted_seconds": forecast[lead - 1],
+                    }
+                )
+        model = fitted[name]
         gradient_sum = torch.zeros(inputs.shape[1])
         for batch in long_indices.split(BATCH_SIZE):
             history_batch = inputs[batch].detach().requires_grad_()
@@ -213,7 +270,10 @@ def run(
             "epochs": epochs,
             "optimizer": "Adam",
             "learning_rate": LEARNING_RATE,
-            "input": "history_residuals",
+            "input": "delta_history" if target_mode == "delta" else "history_residuals",
+            "target_mode": target_mode,
+            "epoch_selection": "best_validation_rmse",
+            "prediction_ensemble": "seed_mean",
             "baseline_artifact": str(baseline_path),
             "scratch_artifact": str(scratch_path),
             "weights": str(weights_path),
@@ -223,6 +283,7 @@ def run(
         "ablation_curves": ablation_curves,
         "ablation_covariates": covariate_info,
         "input_gradients": gradients,
+        "test_error_by_seed": per_seed_errors,
         "metrics": compare_predictions(dataset, predictions, names),
         "cliffs": compare_cliffs(dataset, predictions, names),
         "predictions": predictions,
